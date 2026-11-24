@@ -1,0 +1,36 @@
+[Unit]
+Description=你好面板 · 平台控制台
+Documentation=https://github.com/hellopanel/hello-panel
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=hellopanel
+Group=hellopanel
+StateDirectory=hello-panel-console
+ExecStart=/usr/local/bin/hello-panel-console \
+  -listen 127.0.0.1:8899 \
+  -data /var/lib/hello-panel-console/state.json \
+  -public-url https://console.example.com \
+  -binary-dir /opt/hello-panel/bin \
+  -secure-cookie
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+UMask=0027
+
+[Install]
+WantedBy=multi-user.target

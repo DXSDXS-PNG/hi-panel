@@ -1,0 +1,9 @@
+[Unit]
+Description=你好面板 · 证书续签检查
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/hello-panel renew-certs -config /etc/hello-panel/config.json
+Nice=10

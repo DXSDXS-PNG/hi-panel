@@ -1,0 +1,16 @@
+# 构建产物
+/bin/
+/dist/
+*.exe
+*.test
+*.out
+
+# 本地开发数据
+/.dev/
+/.toolchain/
+
+# 编辑器
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

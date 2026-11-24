@@ -1,0 +1,40 @@
+# 更新日志
+
+## v0.1.0（2026-11-24）
+
+首个可运行版本，覆盖开发文档 M1–M6 的主体能力。
+
+### 新增
+
+- **单二进制面板服务**：Go 标准库实现，前端 `go:embed` 打包，无运行时依赖。
+- **安装脚本**：apt / dnf / yum 自适应、内存与架构预检、端口占用自动切换、
+  幂等安装、systemd 服务、健康检查、安装日志、一键卸载。
+- **登录安全**：PBKDF2-SHA256（210,000 次迭代）密码、HttpOnly 会话 Cookie、
+  双提交 CSRF、Origin 校验、同 IP 5 次失败锁 10 分钟、首次登录强制改密、
+  `reset-password` CLI（忘记密码时使用）。
+- **概览**：CPU / 内存 / 交换分区 / 磁盘 / 网络速率 / 负载 / 运行时长，
+  2 秒采样、5 分钟趋势图，原生 Canvas 绘制。
+- **文件管理**：列目录、上传（拖拽 + 进度）、下载、在线编辑、新建、重命名、
+  权限、删除（二次确认）、zip/tar.gz 压缩与解压、路径穿越与 zip-slip 防护。
+- **网站管理**：静态 / PHP / 反向代理建站、WordPress/ThinkPHP/Laravel 伪静态、
+  自定义 Nginx 指令、`nginx -t` 校验失败自动回滚、启停、原始配置编辑、
+  扫描并导入已有站点。
+- **SSL 证书**：acme.sh 集成（Let's Encrypt / ZeroSSL / Buypass / Google）、
+  HTTP-01、24 小时/域名限流、到期前 30 天自动续签（内置巡检 + systemd timer）、
+  连续失败计数与页面告警、域名解析检查。
+- **进程与服务**：systemd 服务启停/自启、进程列表与结束、端口占用、Docker 基础管理。
+- **计划任务**：可视化 crontab（5 段校验 + 中文频率描述），写入
+  `/etc/cron.d/hello-panel`，支持立即运行查看输出。
+- **日志**：journal 与日志文件 tail + 关键字高亮，操作审计（不记录凭证）。
+- **网页终端**：自研 WebSocket + Linux PTY，支持常用命令与窗口尺寸同步。
+- **平台控制台（可选）**：`cmd/console` 提供账号、一次性激活码、服务器列表与心跳；
+  内置并分发安装/卸载脚本与 Linux 二进制；面板激活后自动保存长期心跳 token。
+- **测试与工具**：Go 单元测试、`scripts/smoke.mjs` 接口冒烟（23 项）、
+  `scripts/platform-smoke.mjs` 绑定链路冒烟、`scripts/ui-dom-test.mjs` 前端 DOM 测试（linkedom，14 项）、
+  `scripts/ui-check.mjs` 截图检查、`scripts/build.sh` 交叉编译与打包。
+
+### 已知限制
+
+- 未实现数据库管理、DNS-01、网页 SSH 直连、多用户 / 2FA；
+- 终端对 vim / htop 等全屏程序支持有限；
+- 安装脚本尚未在真实云服务器上完成三发行版回归（见验收清单）。

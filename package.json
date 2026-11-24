@@ -1,0 +1,11 @@
+{
+  "name": "hello-panel-dev",
+  "private": true,
+  "type": "module",
+  "description": "你好面板 · 本地开发辅助脚本（前端为原生 ES Module，无构建步骤）",
+  "scripts": {
+    "smoke": "node scripts/smoke.mjs",
+    "platform-smoke": "node scripts/platform-smoke.mjs",
+    "ui-dom": "node scripts/ui-dom-test.mjs"
+  }
+}
