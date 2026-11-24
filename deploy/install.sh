@@ -108,6 +108,17 @@ while [ $# -gt 0 ]; do
   esac
 done
 
+BASE_URL="${BASE_URL%/}"
+
+if [ -n "$PORT" ]; then
+  case "$PORT" in
+    *[!0-9]*) die "端口必须是数字：$PORT" ;;
+  esac
+  if [ "$PORT" -lt 1024 ] || [ "$PORT" -gt 65535 ]; then
+    die "端口必须在 1024-65535 之间（建议 20000 以上）：$PORT"
+  fi
+fi
+
 # ---------- 日志 ----------
 mkdir -p /var/log
 : > "$LOG_FILE"
