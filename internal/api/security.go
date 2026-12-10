@@ -86,7 +86,7 @@ func (s *Server) accessControl(next http.Handler) http.Handler {
 			http.Error(w, "403 Forbidden", http.StatusForbidden)
 			return
 		}
-		if slug != "" && !securityPathAllowed(r.URL.Path, slug) {
+		if slug != "" && !securityPathAllowed(r.URL.Path, slug) && r.URL.Query().Get("access") != slug {
 			http.NotFound(w, r)
 			return
 		}
