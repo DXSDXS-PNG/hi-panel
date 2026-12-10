@@ -32,7 +32,7 @@ export async function render(root, ctx) {
 
         <div class="card">
           <div class="card-head"><div><h3>面板信息</h3></div></div>
-          <div class="card-body"><dl class="kv" id="info-kv">正在读取…</dl></div>
+          <div class="card-body"><dl class="kv" id="info-kv"></dl></div>
         </div>
       </div>
 

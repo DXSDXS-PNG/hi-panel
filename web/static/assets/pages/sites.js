@@ -21,9 +21,7 @@ export async function render(root, ctx) {
         </div>
       </div>
       <div id="site-notice"></div>
-      <div id="site-list"><div class="grid grid-auto">
-        ${Array.from({ length: 3 }).map(() => '<div class="card"><div class="card-body"><div class="skeleton" style="height:110px"></div></div></div>').join('')}
-      </div></div>
+      <div id="site-list"></div>
     </div>`;
 
   document.getElementById('site-refresh').addEventListener('click', () => load(true));
@@ -35,6 +33,10 @@ export async function render(root, ctx) {
     }
     openSiteModal(null);
   });
+  if (data) {
+    renderNotice();
+    renderList();
+  }
 
   async function load(notify = false) {
     try {

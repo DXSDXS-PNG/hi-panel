@@ -448,7 +448,7 @@ async function route() {
   if (crumb) crumb.textContent = '';
   document.title = `${page.label} · ${state.meta?.panel_name || '你好面板'}`;
   const root = document.getElementById('page');
-  root.innerHTML = '<div class="page"><div class="skeleton" style="height:120px"></div><div class="skeleton" style="height:260px"></div></div>';
+  root.innerHTML = '';
   const ctx = {
     state,
     meta: state.meta,

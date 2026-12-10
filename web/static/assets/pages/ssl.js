@@ -26,7 +26,7 @@ export async function render(root, ctx) {
         <div class="card-head">
           <div><h3>域名与证书</h3></div>
         </div>
-        <div id="ssl-table"><div class="empty"><div class="ico">${icon('shield', 24)}</div><h4>正在读取证书状态…</h4></div></div>
+        <div id="ssl-table"></div>
       </div>
     </div>`;
 

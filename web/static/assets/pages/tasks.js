@@ -34,7 +34,7 @@ export async function render(root, ctx) {
       <div id="task-notice"></div>
       <div class="card">
         <div class="card-head"><div><h3>任务列表</h3></div></div>
-        <div id="task-table"><div class="empty"><div class="ico">${icon('clock', 24)}</div><h4>正在读取…</h4></div></div>
+        <div id="task-table"></div>
       </div>
     </div>`;
 

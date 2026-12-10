@@ -86,7 +86,7 @@ export async function render(root, ctx) {
           <button class="btn btn-primary btn-sm" id="log-apply">${icon('search', 14)} 查询</button>
           <span class="right muted tiny" id="log-meta"></span>
         </div>
-        <pre class="log-view" id="log-view">正在读取日志…</pre>
+        <pre class="log-view" id="log-view"></pre>
       </div>`;
     const sel = content.querySelector('#log-source');
     const linesSel = content.querySelector('#log-lines');
@@ -108,7 +108,6 @@ export async function render(root, ctx) {
     currentSource = source;
     const lines = Number(content.querySelector('#log-lines').value) || 200;
     const q = content.querySelector('#log-q').value.trim();
-    pre.textContent = '正在读取日志…';
     try {
       const res = await api.logs(source, lines, q);
       currentLines = res.lines || [];
@@ -134,7 +133,7 @@ export async function render(root, ctx) {
           <div><h3>操作审计</h3></div>
           <span class="right muted tiny" id="audit-meta"></span>
         </div>
-        <div id="audit-table"><div class="empty"><div class="ico">${icon('shield', 24)}</div><h4>正在读取…</h4></div></div>
+        <div id="audit-table"></div>
       </div>`;
     loadAudit();
   }

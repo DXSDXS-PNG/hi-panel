@@ -30,21 +30,21 @@ export async function render(root, ctx) {
           <div class="stat-top"><div class="stat-icon">${icon('cpu', 18)}</div><div class="stat-label">CPU 使用率</div></div>
           <div class="stat-value" id="ov-cpu">—<small>%</small></div>
           <div class="meter" id="ov-cpu-meter"><span style="width:0"></span></div>
-          <div class="stat-sub" id="ov-cpu-sub">正在读取…</div>
+          <div class="stat-sub" id="ov-cpu-sub"></div>
           <canvas class="spark-mini" id="ov-cpu-spark"></canvas>
         </div>
         <div class="card stat">
           <div class="stat-top"><div class="stat-icon">${icon('memory', 18)}</div><div class="stat-label">内存使用</div></div>
           <div class="stat-value" id="ov-mem">—<small>%</small></div>
           <div class="meter" id="ov-mem-meter"><span style="width:0"></span></div>
-          <div class="stat-sub" id="ov-mem-sub">正在读取…</div>
+          <div class="stat-sub" id="ov-mem-sub"></div>
           <canvas class="spark-mini" id="ov-mem-spark"></canvas>
         </div>
         <div class="card stat">
           <div class="stat-top"><div class="stat-icon">${icon('disk', 18)}</div><div class="stat-label">磁盘占用</div></div>
           <div class="stat-value" id="ov-disk">—<small>%</small></div>
           <div class="meter" id="ov-disk-meter"><span style="width:0"></span></div>
-          <div class="stat-sub" id="ov-disk-sub">正在读取…</div>
+          <div class="stat-sub" id="ov-disk-sub"></div>
         </div>
         <div class="card stat">
           <div class="stat-top"><div class="stat-icon">${icon('activity', 18)}</div><div class="stat-label">系统负载</div></div>
@@ -89,7 +89,7 @@ export async function render(root, ctx) {
 
         <div class="card">
           <div class="card-head"><div><h3>磁盘空间</h3></div></div>
-          <div class="card-body tight"><div id="ov-disks" class="empty" style="padding:30px">正在读取…</div></div>
+          <div class="card-body tight"><div id="ov-disks" class="empty" style="padding:30px"></div></div>
         </div>
 
         <div class="card">

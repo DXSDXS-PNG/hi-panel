@@ -27,9 +27,7 @@ export async function render(root, ctx) {
           <button class="tab" data-tab="ports">端口</button>
           <button class="tab" data-tab="docker">Docker</button>
         </div>
-        <div id="sys-content" class="card-body tight">
-          <div class="empty"><div class="ico">${icon('activity', 24)}</div><h4>正在读取…</h4></div>
-        </div>
+        <div id="sys-content" class="card-body tight"></div>
       </div>
     </div>`;
 
@@ -306,7 +304,7 @@ export async function render(root, ctx) {
     const m = modal({
       title: `容器日志 · ${name}`,
       size: 'wide',
-      body: '<pre class="log-view" id="docker-log">正在读取…</pre>',
+      body: '<pre class="log-view" id="docker-log"></pre>',
       footer: [{ label: '关闭', variant: 'btn-ghost' }],
     });
     try {

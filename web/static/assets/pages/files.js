@@ -44,9 +44,7 @@ export async function render(root, ctx) {
             <button class="btn btn-danger btn-sm" id="bulk-delete" disabled>${icon('trash', 14)} 删除</button>
           </div>
         </div>
-        <div class="table-wrap" id="files-table">
-          <div class="empty"><div class="ico">${icon('folder', 24)}</div><h4>正在读取目录…</h4></div>
-        </div>
+        <div class="table-wrap" id="files-table"></div>
         <div class="card-foot" id="files-foot">
           <span class="muted tiny" id="files-count">—</span>
           <span class="right mono tiny muted" id="files-path"></span>

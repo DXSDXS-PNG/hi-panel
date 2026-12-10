@@ -36,14 +36,17 @@ export async function render(root) {
           </div>
         </div>
         <div class="card-body">
-          <div id="apps-grid" class="grid grid-3">
-            <div class="empty"><div class="ico">${icon('box', 24)}</div><h4>正在检测运行环境…</h4></div>
-          </div>
+          <div id="apps-grid" class="grid grid-3"></div>
         </div>
       </div>
     </div>`;
 
   document.getElementById('apps-refresh').addEventListener('click', () => load(true));
+  if (data) {
+    renderNotice();
+    renderSummary();
+    renderGrid();
+  }
   await load();
 }
 
