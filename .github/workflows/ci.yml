@@ -26,7 +26,7 @@ jobs:
       - name: gofmt
         run: |
           set -euo pipefail
-          files="$(gofmt -l cmd internal deploy web)"
+          files="$(git ls-files '*.go' | xargs gofmt -l)"
           if [ -n "$files" ]; then
             echo "以下文件没有格式化："
             echo "$files"
@@ -43,11 +43,16 @@ jobs:
         run: CGO_ENABLED=0 go build ./...
 
       - name: Shell syntax
-        run: bash -n deploy/install.sh deploy/uninstall.sh scripts/build.sh
+        run: |
+          set -euo pipefail
+          bash -n deploy/install.sh deploy/uninstall.sh scripts/build.sh
+          if command -v shellcheck >/dev/null 2>&1; then
+            shellcheck -S error deploy/*.sh scripts/*.sh
+          fi
 
       - name: Frontend JS syntax
         run: |
           set -euo pipefail
           while IFS= read -r f; do
             node --check "$f"
-          done < <(find web/static/assets -name '*.js' -print)
+          done < <(find web/static/assets cmd/console -name '*.js' -print)
