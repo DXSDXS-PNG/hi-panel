@@ -2,7 +2,7 @@
 
 import { api } from '../api.js';
 import {
-  esc, icon, fmtDate, toast, modal, badge,
+  esc, icon, fmtDate, toast, modal, badge, confirmDialog,
 } from '../ui.js';
 
 export async function render(root, ctx) {
@@ -56,6 +56,11 @@ export async function render(root, ctx) {
             <div><button class="btn btn-primary" id="sec-save">${icon('save', 15)} 保存访问控制</button></div>
           </div>
         </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><div><h3>登录设备</h3></div><button class="btn btn-ghost btn-sm" id="sessions-refresh">${icon('refresh', 13)} 刷新</button></div>
+        <div id="sessions-list"></div>
       </div>
 
       <div class="card">
@@ -236,6 +241,45 @@ export async function render(root, ctx) {
   document.getElementById('set-token').value = data.platform_token_masked || '';
   document.getElementById('platform-badge').innerHTML = data.platform_bound
     ? badge('已激活', 'green', true) : badge('未绑定', 'gray');
+
+  const loadSessions = async () => {
+    const box = document.getElementById('sessions-list');
+    try {
+      const res = await api.sessions();
+      const items = res.sessions || [];
+      box.innerHTML = `<div class="table-wrap"><table class="table">
+        <thead><tr><th>IP</th><th class="hide-sm">浏览器</th><th class="hide-sm">最后活动</th><th></th></tr></thead>
+        <tbody>${items.map((s) => `<tr>
+          <td class="mono tiny">${esc(s.ip || '—')} ${s.current ? badge('当前', 'blue') : ''}</td>
+          <td class="hide-sm tiny muted">${esc((s.ua || '—').slice(0, 60))}</td>
+          <td class="hide-sm tiny muted">${s.last_seen ? fmtDate(s.last_seen) : '—'}</td>
+          <td><div class="actions"><button class="btn btn-ghost btn-sm" data-session="${esc(s.id)}">${s.current ? '退出当前' : '下线'}</button></div></td>
+        </tr>`).join('')}</tbody>
+      </table></div>
+      <div class="tiny muted" style="padding:10px 14px">空闲 ${res.idle_minutes || 0} 分钟后自动退出</div>`;
+      box.querySelectorAll('[data-session]').forEach((b) => {
+        b.addEventListener('click', async () => {
+          const ok = await confirmDialog({ title: '下线会话', message: '确认让该会话退出登录？', confirmText: '下线' });
+          if (!ok) return;
+          try {
+            const r = await api.revokeSession(b.dataset.session);
+            if (r.self) {
+              location.reload();
+              return;
+            }
+            toast('会话已下线');
+            loadSessions();
+          } catch (err) {
+            toast(err.message, 'error');
+          }
+        });
+      });
+    } catch (err) {
+      box.innerHTML = `<div style="padding:16px"><div class="notice danger">${esc(err.message)}</div></div>`;
+    }
+  };
+  document.getElementById('sessions-refresh').addEventListener('click', loadSessions);
+  loadSessions();
 
   document.getElementById('pwd-form').addEventListener('submit', async (e) => {
     e.preventDefault();

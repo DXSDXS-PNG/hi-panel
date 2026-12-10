@@ -87,7 +87,12 @@ func (s *Server) sessionFrom(r *http.Request) (store.Session, store.User, error)
 	_ = s.Store.View(func(st *store.State) error {
 		for i := range st.Sessions {
 			if subtle.ConstantTimeCompare([]byte(st.Sessions[i].TokenHash), []byte(hash)) == 1 {
-				if time.Now().After(st.Sessions[i].ExpiresAt) {
+				now := time.Now()
+				if now.After(st.Sessions[i].ExpiresAt) {
+					return nil
+				}
+				if s.Cfg.IdleMinutes > 0 && !st.Sessions[i].LastSeen.IsZero() &&
+					now.Sub(st.Sessions[i].LastSeen) > time.Duration(s.Cfg.IdleMinutes)*time.Minute {
 					return nil
 				}
 				sess = st.Sessions[i]
@@ -104,6 +109,18 @@ func (s *Server) sessionFrom(r *http.Request) (store.Session, store.User, error)
 	})
 	if !found {
 		return zero, store.User{}, errors.New("invalid session")
+	}
+	if time.Since(sess.LastSeen) > time.Minute {
+		sess.LastSeen = time.Now()
+		_ = s.Store.Update(func(st *store.State) error {
+			for i := range st.Sessions {
+				if subtle.ConstantTimeCompare([]byte(st.Sessions[i].TokenHash), []byte(hash)) == 1 {
+					st.Sessions[i].LastSeen = sess.LastSeen
+					break
+				}
+			}
+			return nil
+		})
 	}
 	return sess, user, nil
 }
@@ -517,6 +534,71 @@ func (s *Server) handleChangePassword(w http.ResponseWriter, r *http.Request) {
 	okMsg(w, "密码已更新", map[string]any{"csrf": sess.CSRF})
 }
 
+func (s *Server) handleSessions(w http.ResponseWriter, r *http.Request) {
+	cur := s.current(r)
+	items := []map[string]any{}
+	_ = s.Store.View(func(st *store.State) error {
+		for _, sess := range st.Sessions {
+			if sess.UserID != cur.user.ID {
+				continue
+			}
+			id := sess.TokenHash
+			if len(id) > 12 {
+				id = id[:12]
+			}
+			items = append(items, map[string]any{
+				"id":         id,
+				"ip":         sess.IP,
+				"ua":         sess.UA,
+				"last_seen":  sess.LastSeen.Format(time.RFC3339),
+				"expires_at": sess.ExpiresAt.Format(time.RFC3339),
+				"current":    sess.TokenHash == cur.session.TokenHash,
+			})
+		}
+		return nil
+	})
+	ok(w, map[string]any{"sessions": items, "idle_minutes": s.Cfg.IdleMinutes})
+}
+
+func (s *Server) handleSessionRevoke(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		ID string `json:"id"`
+	}
+	if err := decodeJSON(w, r, &req); err != nil {
+		failErr(w, http.StatusBadRequest, err)
+		return
+	}
+	req.ID = strings.TrimSpace(req.ID)
+	cur := s.current(r)
+	removed := false
+	self := false
+	_ = s.Store.Update(func(st *store.State) error {
+		kept := st.Sessions[:0]
+		for _, sess := range st.Sessions {
+			match := len(req.ID) >= 8 && strings.HasPrefix(sess.TokenHash, req.ID)
+			if match {
+				removed = true
+				if sess.TokenHash == cur.session.TokenHash {
+					self = true
+				}
+				continue
+			}
+			kept = append(kept, sess)
+		}
+		st.Sessions = kept
+		return nil
+	})
+	if !removed {
+		fail(w, http.StatusNotFound, CodeNotFound, "会话不存在")
+		return
+	}
+	if self {
+		s.clearSessionCookies(w)
+	}
+	s.auditWrite(cur.user.Username, "session_revoke", req.ID, r, nil)
+	okMsg(w, "会话已下线", map[string]any{"self": self})
+}
+
 func (s *Server) handleTOTPSetup(w http.ResponseWriter, r *http.Request) {
 	cur := s.current(r)
 	if cur.user.TOTPEnabled {
@@ -582,6 +664,14 @@ func (s *Server) handleTOTPEnable(w http.ResponseWriter, r *http.Request) {
 			u.TOTPEnabled = true
 			u.TOTPLastStep = step
 			u.Recovery = hashes
+			kept := st.Sessions[:0]
+			for _, sess := range st.Sessions {
+				if sess.UserID == u.ID && sess.TokenHash != cur.session.TokenHash {
+					continue
+				}
+				kept = append(kept, sess)
+			}
+			st.Sessions = kept
 		}
 		return nil
 	})
@@ -625,6 +715,14 @@ func (s *Server) handleTOTPDisable(w http.ResponseWriter, r *http.Request) {
 			u.TOTPSecret = ""
 			u.TOTPLastStep = 0
 			u.Recovery = nil
+			kept := st.Sessions[:0]
+			for _, sess := range st.Sessions {
+				if sess.UserID == u.ID && sess.TokenHash != cur.session.TokenHash {
+					continue
+				}
+				kept = append(kept, sess)
+			}
+			st.Sessions = kept
 		}
 		return nil
 	})

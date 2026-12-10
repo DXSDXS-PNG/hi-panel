@@ -62,6 +62,7 @@ type Config struct {
 	AllowedRoots   []string       `json:"allowed_roots"`
 	MaxUploadMB    int64          `json:"max_upload_mb"`
 	SessionHours   int            `json:"session_hours"`
+	IdleMinutes    int            `json:"idle_minutes,omitempty"`
 	AllowedIPs     []string       `json:"allowed_ips,omitempty"`
 	SecurityPath   string         `json:"security_path,omitempty"`
 	TrustedProxies []string       `json:"trusted_proxies,omitempty"`
@@ -108,6 +109,7 @@ func Default() Config {
 		AllowedRoots:   []string{"/"},
 		MaxUploadMB:    2048,
 		SessionHours:   24,
+		IdleMinutes:    120,
 		TrustedProxies: []string{"127.0.0.1", "::1"},
 		TLS:            TLS{Mode: "selfsigned"},
 		Nginx: Nginx{
@@ -204,6 +206,9 @@ func (c *Config) normalize() {
 	}
 	if c.SessionHours <= 0 {
 		c.SessionHours = def.SessionHours
+	}
+	if c.IdleMinutes <= 0 {
+		c.IdleMinutes = def.IdleMinutes
 	}
 	if len(c.TrustedProxies) == 0 {
 		c.TrustedProxies = def.TrustedProxies
