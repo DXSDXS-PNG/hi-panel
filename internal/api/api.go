@@ -58,6 +58,7 @@ type Server struct {
 	platformCancel  context.CancelFunc
 	sslMu           sync.Mutex
 	sslIssuing      map[string]bool
+	accessMu        sync.RWMutex
 	mux             *http.ServeMux
 }
 
@@ -83,7 +84,7 @@ func New(cfg *config.Config, cfgPath string, st *store.Store, auditor *store.Aud
 
 // Handler 返回带中间件的 HTTP 处理器。
 func (s *Server) Handler() http.Handler {
-	return s.securityHeaders(s.recoverer(s.logRequests(s.mux)))
+	return s.securityHeaders(s.accessControl(s.recoverer(s.logRequests(s.mux))))
 }
 
 // Start 启动后台任务（指标采集、证书巡检、平台心跳）。
@@ -115,6 +116,9 @@ func (s *Server) routes() *http.ServeMux {
 	mux.Handle("GET /api/auth/me", s.authed(s.handleMe))
 	mux.Handle("POST /api/auth/logout", s.authed(s.handleLogout))
 	mux.Handle("POST /api/auth/change-password", s.authed(s.handleChangePassword))
+	mux.Handle("POST /api/auth/2fa/setup", s.authed(s.handleTOTPSetup))
+	mux.Handle("POST /api/auth/2fa/enable", s.authed(s.handleTOTPEnable))
+	mux.Handle("POST /api/auth/2fa/disable", s.authed(s.handleTOTPDisable))
 
 	mux.Handle("GET /api/system/overview", s.authed(s.handleOverview))
 	mux.Handle("GET /api/system/processes", s.authed(s.handleProcesses))
@@ -147,6 +151,8 @@ func (s *Server) routes() *http.ServeMux {
 	mux.Handle("POST /api/apps/php/install", s.authed(s.handlePHPInstall))
 	mux.Handle("POST /api/apps/php/control", s.authed(s.handlePHPControl))
 	mux.Handle("GET /api/system/info", s.authed(s.handleSystemInfo))
+	mux.Handle("GET /api/security", s.authed(s.handleSecurityGet))
+	mux.Handle("POST /api/security", s.authed(s.handleSecuritySet))
 
 	mux.Handle("GET /api/files", s.authed(s.handleFileList))
 	mux.Handle("GET /api/files/stat", s.authed(s.handleFileStat))
@@ -446,10 +452,6 @@ func (s *Server) failFromErr(w http.ResponseWriter, status int, err error) {
 		return
 	}
 	failErr(w, status, err)
-}
-
-func (s *Server) clientIP(r *http.Request) string {
-	return auth.ClientIP(r.RemoteAddr, r.Header.Get("X-Real-IP"), r.Header.Get("X-Forwarded-For"))
 }
 
 func (s *Server) serverURL(r *http.Request) string {

@@ -54,19 +54,22 @@ type Platform struct {
 
 // Config 是面板的全部可配置项。
 type Config struct {
-	PanelName    string         `json:"panel_name"`
-	Listen       string         `json:"listen"`
-	DataDir      string         `json:"data_dir"`
-	StatePath    string         `json:"state_path"`
-	WebRoot      string         `json:"web_root"` // 一键建站的默认网站根目录
-	AllowedRoots []string       `json:"allowed_roots"`
-	MaxUploadMB  int64          `json:"max_upload_mb"`
-	SessionHours int            `json:"session_hours"`
-	TLS          TLS            `json:"tls"`
-	Nginx        Nginx          `json:"nginx"`
-	Acme         Acme           `json:"acme"`
-	Platform     Platform       `json:"platform"`
-	Extra        map[string]any `json:"extra,omitempty"`
+	PanelName      string         `json:"panel_name"`
+	Listen         string         `json:"listen"`
+	DataDir        string         `json:"data_dir"`
+	StatePath      string         `json:"state_path"`
+	WebRoot        string         `json:"web_root"` // 一键建站的默认网站根目录
+	AllowedRoots   []string       `json:"allowed_roots"`
+	MaxUploadMB    int64          `json:"max_upload_mb"`
+	SessionHours   int            `json:"session_hours"`
+	AllowedIPs     []string       `json:"allowed_ips,omitempty"`
+	SecurityPath   string         `json:"security_path,omitempty"`
+	TrustedProxies []string       `json:"trusted_proxies,omitempty"`
+	TLS            TLS            `json:"tls"`
+	Nginx          Nginx          `json:"nginx"`
+	Acme           Acme           `json:"acme"`
+	Platform       Platform       `json:"platform"`
+	Extra          map[string]any `json:"extra,omitempty"`
 }
 
 // Default 返回一份可直接运行的默认配置（Linux 生产布局）。
@@ -97,15 +100,16 @@ func Default() Config {
 		}
 	}
 	return Config{
-		PanelName:    name,
-		Listen:       "0.0.0.0:8888",
-		DataDir:      "/var/lib/hello-panel",
-		StatePath:    "/var/lib/hello-panel/state.json",
-		WebRoot:      "/www/wwwroot",
-		AllowedRoots: []string{"/"},
-		MaxUploadMB:  2048,
-		SessionHours: 24,
-		TLS:          TLS{Mode: "selfsigned"},
+		PanelName:      name,
+		Listen:         "0.0.0.0:8888",
+		DataDir:        "/var/lib/hello-panel",
+		StatePath:      "/var/lib/hello-panel/state.json",
+		WebRoot:        "/www/wwwroot",
+		AllowedRoots:   []string{"/"},
+		MaxUploadMB:    2048,
+		SessionHours:   24,
+		TrustedProxies: []string{"127.0.0.1", "::1"},
+		TLS:            TLS{Mode: "selfsigned"},
 		Nginx: Nginx{
 			Enabled:        true,
 			Binary:         "nginx",
@@ -200,6 +204,9 @@ func (c *Config) normalize() {
 	}
 	if c.SessionHours <= 0 {
 		c.SessionHours = def.SessionHours
+	}
+	if len(c.TrustedProxies) == 0 {
+		c.TrustedProxies = def.TrustedProxies
 	}
 	switch c.TLS.Mode {
 	case "", "selfsigned", "file", "off":

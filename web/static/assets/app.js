@@ -149,6 +149,10 @@ function renderLogin() {
             <button class="btn-icon" type="button" data-toggle-pwd aria-label="显示密码">${icon('eye', 17)}</button>
           </div>
         </label>
+        <label class="field" id="totp-field" hidden>
+          <span class="label">两步验证码</span>
+          <input class="input mono" name="code" inputmode="numeric" autocomplete="one-time-code" placeholder="6 位验证码或恢复码" />
+        </label>
         <button class="btn btn-primary btn-lg btn-block" type="submit" id="login-submit">登录面板</button>
       </form>
       <p class="auth-tip">忘记密码：<code>hello-panel reset-password</code></p>
@@ -170,10 +174,11 @@ function renderLogin() {
     const btn = document.getElementById('login-submit');
     const username = fieldValue(form, 'username').trim();
     const password = fieldValue(form, 'password');
+    const code = fieldValue(form, 'code').trim();
     btn.disabled = true;
     btn.innerHTML = '<span class="spin"></span> 正在登录…';
     try {
-      const res = await api.login(username, password);
+      const res = await api.login(username, password, code);
       state.user = res.user;
       state.csrf = res.csrf || readCookie('hp_csrf');
       if (res.must_change_pwd) {
@@ -185,6 +190,11 @@ function renderLogin() {
     } catch (err) {
       errBox.textContent = err.message;
       errBox.classList.add('show');
+      if (err.data?.twofa_required) {
+        const f = document.getElementById('totp-field');
+        f.hidden = false;
+        f.querySelector('input').focus();
+      }
       btn.disabled = false;
       btn.textContent = '登录面板';
     }

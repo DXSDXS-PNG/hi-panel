@@ -36,6 +36,28 @@ export async function render(root, ctx) {
         </div>
       </div>
 
+      <div class="grid grid-2">
+        <div class="card">
+          <div class="card-head"><div><h3>两步验证</h3></div><div id="twofa-badge"></div></div>
+          <div class="card-body">
+            <div id="twofa-desc" class="tiny muted" style="margin-bottom:12px"></div>
+            <button class="btn btn-primary" id="twofa-toggle">启用两步验证</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><div><h3>访问控制</h3></div></div>
+          <div class="card-body grid" style="gap:12px">
+            <label class="field"><span class="label">IP 白名单（每行一个 IP 或 CIDR，留空不限制）</span>
+              <textarea class="textarea mono" id="sec-ips" style="min-height:90px" spellcheck="false" placeholder="1.2.3.4&#10;10.0.0.0/8"></textarea></label>
+            <label class="field"><span class="label">安全入口路径（留空关闭）</span>
+              <input class="input mono" id="sec-path" placeholder="例如 mypanel-7x2k" /></label>
+            <div class="tiny muted" id="sec-current"></div>
+            <div><button class="btn btn-primary" id="sec-save">${icon('save', 15)} 保存访问控制</button></div>
+          </div>
+        </div>
+      </div>
+
       <div class="card">
         <div class="card-head"><div><h3>基础设置</h3></div></div>
         <div class="card-body">
@@ -82,6 +104,119 @@ export async function render(root, ctx) {
     </div>`;
 
   const data = await api.settings();
+  const [me, sec] = await Promise.all([
+    api.me().catch(() => null),
+    api.security().catch(() => null),
+  ]);
+  let twofa = !!me?.user?.twofa;
+  const renderTwoFA = () => {
+    document.getElementById('twofa-badge').innerHTML = twofa ? badge('已启用', 'green') : badge('未启用', 'gray');
+    document.getElementById('twofa-desc').textContent = twofa
+      ? '登录时需要输入验证器中的 6 位验证码或恢复码。'
+      : '启用后登录需要输入验证器中的 6 位验证码。';
+    document.getElementById('twofa-toggle').textContent = twofa ? '关闭两步验证' : '启用两步验证';
+  };
+  renderTwoFA();
+  if (sec) {
+    document.getElementById('sec-ips').value = (sec.allowed_ips || []).join('\n');
+    document.getElementById('sec-path').value = sec.security_path || '';
+    document.getElementById('sec-current').textContent = `当前访问 IP：${sec.current_ip || '—'}`;
+  }
+  let oldPath = sec?.security_path || '';
+
+  document.getElementById('twofa-toggle').addEventListener('click', async () => {
+    if (twofa) {
+      const body = document.createElement('div');
+      body.innerHTML = `<div class="form-grid">
+        <label class="field span-2"><span class="label">登录密码</span><input class="input" type="password" id="tf-pass" /></label>
+        <label class="field span-2"><span class="label">验证码或恢复码</span><input class="input mono" id="tf-code" /></label>
+      </div>`;
+      const m = modal({
+        title: '关闭两步验证',
+        body,
+        footer: [
+          { label: '取消', variant: 'btn-ghost' },
+          {
+            label: '关闭', variant: 'btn-danger',
+            onClick: async () => {
+              try {
+                await api.totpDisable(body.querySelector('#tf-pass').value, body.querySelector('#tf-code').value.trim());
+                twofa = false;
+                renderTwoFA();
+                toast('两步验证已关闭');
+                m.close();
+              } catch (err) {
+                toast(err.message, 'error');
+              }
+              return false;
+            },
+          },
+        ],
+      });
+      return;
+    }
+    let setup;
+    try {
+      setup = await api.totpSetup();
+    } catch (err) {
+      toast(err.message, 'error');
+      return;
+    }
+    const body = document.createElement('div');
+    body.innerHTML = `<div class="form-grid">
+      <label class="field span-2"><span class="label">密钥</span><input class="input mono" value="${esc(setup.secret)}" readonly /></label>
+      <label class="field span-2"><span class="label">otpauth URI</span><input class="input mono" value="${esc(setup.uri)}" readonly /></label>
+      <label class="field span-2"><span class="label">验证器中的 6 位验证码</span><input class="input mono" id="tf-enable-code" inputmode="numeric" /></label>
+    </div>`;
+    const m = modal({
+      title: '启用两步验证',
+      size: 'wide',
+      body,
+      footer: [
+        { label: '取消', variant: 'btn-ghost' },
+        {
+          label: '启用', variant: 'btn-primary',
+          onClick: async () => {
+            try {
+              const res = await api.totpEnable(body.querySelector('#tf-enable-code').value.trim());
+              twofa = true;
+              renderTwoFA();
+              m.close();
+              const codes = (res.recovery_codes || []).join('\n');
+              const cm = modal({
+                title: '恢复码',
+                body: `<pre class="log-view" style="max-height:260px">${esc(codes)}</pre>`,
+                footer: [{ label: '我已保存', variant: 'btn-primary' }],
+              });
+              cm.root.querySelector('.log-view')?.addEventListener('click', () => {
+                navigator.clipboard?.writeText(codes).then(() => toast('已复制恢复码')).catch(() => {});
+              });
+              toast('两步验证已启用');
+            } catch (err) {
+              toast(err.message, 'error');
+            }
+            return false;
+          },
+        },
+      ],
+    });
+  });
+
+  document.getElementById('sec-save').addEventListener('click', async () => {
+    const ips = document.getElementById('sec-ips').value.split(/[\s,，]+/).map((s) => s.trim()).filter(Boolean);
+    const path = document.getElementById('sec-path').value.trim();
+    try {
+      const res = await api.saveSecurity({ allowed_ips: ips, security_path: path });
+      toast('访问控制已保存');
+      if (res.security_path !== oldPath) {
+        oldPath = res.security_path;
+        location.href = res.entry_url || '/';
+      }
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  });
+
   document.getElementById('info-kv').innerHTML = [
     ['面板名称', data.panel_name],
     ['版本', data.version],

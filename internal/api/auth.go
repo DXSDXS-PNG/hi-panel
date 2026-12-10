@@ -222,6 +222,7 @@ func (s *Server) newSessionLocked(st *store.State, user *store.User, ip, ua stri
 type loginReq struct {
 	Username string `json:"username"`
 	Password string `json:"password"`
+	Code     string `json:"code"`
 }
 
 type userView struct {
@@ -229,12 +230,13 @@ type userView struct {
 	Username   string `json:"username"`
 	Role       string `json:"role"`
 	MustChange bool   `json:"must_change_pwd"`
+	TwoFA      bool   `json:"twofa"`
 	LastLogin  string `json:"last_login,omitempty"`
 	LastIP     string `json:"last_login_ip,omitempty"`
 }
 
 func toUserView(u *store.User) userView {
-	v := userView{ID: u.ID, Username: u.Username, Role: u.Role, MustChange: u.MustChange, LastIP: u.LastLoginIP}
+	v := userView{ID: u.ID, Username: u.Username, Role: u.Role, MustChange: u.MustChange, TwoFA: u.TOTPEnabled, LastIP: u.LastLoginIP}
 	if u.LastLoginAt != nil {
 		v.LastLogin = u.LastLoginAt.Format(time.RFC3339)
 	}
@@ -291,6 +293,40 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	var totpStep int64
+	var usedRecovery = -1
+	if user.TOTPEnabled {
+		code := strings.TrimSpace(req.Code)
+		if code == "" {
+			failData(w, http.StatusUnauthorized, CodeUnauthorized, "请输入两步验证码", map[string]any{"twofa_required": true})
+			return
+		}
+		if step, ok := auth.VerifyTOTP(user.TOTPSecret, code, time.Now()); ok && step > user.TOTPLastStep {
+			totpStep = step
+		} else {
+			want := auth.HashRecovery(code)
+			for i, h := range user.Recovery {
+				if subtle.ConstantTimeCompare([]byte(strings.ToLower(h)), []byte(strings.ToLower(want))) == 1 {
+					usedRecovery = i
+					break
+				}
+			}
+			if usedRecovery < 0 {
+				locked, _ := s.Limiter.Fail(ip)
+				s.Audit.Log(store.AuditEntry{
+					Time: time.Now(), User: req.Username, Action: "login_2fa", Target: ip,
+					IP: ip, OK: false, Msg: "两步验证码不正确",
+				})
+				if locked {
+					fail(w, http.StatusTooManyRequests, CodeTooMany, "验证失败次数过多，已锁定 10 分钟")
+					return
+				}
+				fail(w, http.StatusUnauthorized, CodeUnauthorized, "两步验证码不正确")
+				return
+			}
+		}
+	}
+
 	s.Limiter.Reset(ip)
 	var (
 		sess  store.Session
@@ -300,6 +336,12 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		u := store.FindUserByID(st, user.ID)
 		if u == nil {
 			return errors.New("账号不存在")
+		}
+		if totpStep > 0 {
+			u.TOTPLastStep = totpStep
+		}
+		if usedRecovery >= 0 && usedRecovery < len(u.Recovery) {
+			u.Recovery = append(u.Recovery[:usedRecovery], u.Recovery[usedRecovery+1:]...)
 		}
 		now := time.Now()
 		u.LastLoginAt = &now
@@ -473,6 +515,121 @@ func (s *Server) handleChangePassword(w http.ResponseWriter, r *http.Request) {
 	s.setSessionCookies(w, token, sess.CSRF)
 	s.Audit.Log(store.AuditEntry{Time: time.Now(), User: cur.user.Username, Action: "change_password", OK: true, IP: s.clientIP(r)})
 	okMsg(w, "密码已更新", map[string]any{"csrf": sess.CSRF})
+}
+
+func (s *Server) handleTOTPSetup(w http.ResponseWriter, r *http.Request) {
+	cur := s.current(r)
+	if cur.user.TOTPEnabled {
+		fail(w, http.StatusConflict, CodeConflict, "两步验证已经启用")
+		return
+	}
+	secret, err := auth.NewTOTPSecret()
+	if err != nil {
+		fail(w, http.StatusInternalServerError, CodeInternal, "生成密钥失败")
+		return
+	}
+	_ = s.Store.Update(func(st *store.State) error {
+		if u := store.FindUserByID(st, cur.user.ID); u != nil {
+			u.TOTPSecret = secret
+			u.TOTPEnabled = false
+			u.Recovery = nil
+			u.TOTPLastStep = 0
+		}
+		return nil
+	})
+	ok(w, map[string]any{
+		"secret": secret,
+		"uri":    auth.TOTPURI(secret, cur.user.Username, "Hello Panel"),
+	})
+}
+
+func (s *Server) handleTOTPEnable(w http.ResponseWriter, r *http.Request) {
+	cur := s.current(r)
+	var req struct {
+		Code string `json:"code"`
+	}
+	if err := decodeJSON(w, r, &req); err != nil {
+		failErr(w, http.StatusBadRequest, err)
+		return
+	}
+	var secret string
+	_ = s.Store.View(func(st *store.State) error {
+		if u := store.FindUserByID(st, cur.user.ID); u != nil {
+			secret = u.TOTPSecret
+		}
+		return nil
+	})
+	if secret == "" {
+		fail(w, http.StatusBadRequest, CodeBadRequest, "请先生成两步验证密钥")
+		return
+	}
+	step, okCode := auth.VerifyTOTP(secret, req.Code, time.Now())
+	if !okCode {
+		fail(w, http.StatusBadRequest, CodeBadRequest, "验证码不正确")
+		return
+	}
+	codes, err := auth.NewRecoveryCodes(8)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, CodeInternal, "生成恢复码失败")
+		return
+	}
+	hashes := make([]string, 0, len(codes))
+	for _, c := range codes {
+		hashes = append(hashes, auth.HashRecovery(c))
+	}
+	_ = s.Store.Update(func(st *store.State) error {
+		if u := store.FindUserByID(st, cur.user.ID); u != nil {
+			u.TOTPEnabled = true
+			u.TOTPLastStep = step
+			u.Recovery = hashes
+		}
+		return nil
+	})
+	s.auditWrite(cur.user.Username, "2fa_enable", cur.user.Username, r, nil)
+	okMsg(w, "两步验证已启用", map[string]any{"recovery_codes": codes})
+}
+
+func (s *Server) handleTOTPDisable(w http.ResponseWriter, r *http.Request) {
+	cur := s.current(r)
+	var req struct {
+		Password string `json:"password"`
+		Code     string `json:"code"`
+	}
+	if err := decodeJSON(w, r, &req); err != nil {
+		failErr(w, http.StatusBadRequest, err)
+		return
+	}
+	if !auth.VerifyPassword(cur.user.PwdHash, req.Password) {
+		fail(w, http.StatusBadRequest, CodeBadRequest, "密码不正确")
+		return
+	}
+	valid := false
+	if _, ok := auth.VerifyTOTP(cur.user.TOTPSecret, req.Code, time.Now()); ok {
+		valid = true
+	} else {
+		want := auth.HashRecovery(req.Code)
+		for _, h := range cur.user.Recovery {
+			if subtle.ConstantTimeCompare([]byte(strings.ToLower(h)), []byte(strings.ToLower(want))) == 1 {
+				valid = true
+				break
+			}
+		}
+	}
+	if !valid {
+		fail(w, http.StatusBadRequest, CodeBadRequest, "验证码不正确")
+		return
+	}
+	_ = s.Store.Update(func(st *store.State) error {
+		if u := store.FindUserByID(st, cur.user.ID); u != nil {
+			u.TOTPEnabled = false
+			u.TOTPSecret = ""
+			u.TOTPLastStep = 0
+			u.Recovery = nil
+		}
+		return nil
+	})
+	s.auditWrite(cur.user.Username, "2fa_disable", cur.user.Username, r, nil)
+	okMsg(w, "两步验证已关闭", nil)
 }
 
 func itoa(n int) string {

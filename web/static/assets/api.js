@@ -65,9 +65,13 @@ export const api = {
 
   setup: (username, password, panelName) =>
     request('/api/auth/setup', { method: 'POST', body: { username, password, panel_name: panelName } }),
-  login: (username, password) =>
-    request('/api/auth/login', { method: 'POST', body: { username, password } }),
+  login: (username, password, code = '') =>
+    request('/api/auth/login', { method: 'POST', body: { username, password, code } }),
   logout: () => request('/api/auth/logout', { method: 'POST', body: {} }),
+  me: () => request('/api/auth/me'),
+  totpSetup: () => request('/api/auth/2fa/setup', { method: 'POST', body: {} }),
+  totpEnable: (code) => request('/api/auth/2fa/enable', { method: 'POST', body: { code } }),
+  totpDisable: (password, code) => request('/api/auth/2fa/disable', { method: 'POST', body: { password, code } }),
   me: () => request('/api/auth/me'),
   changePassword: (oldPassword, newPassword) =>
     request('/api/auth/change-password', { method: 'POST', body: { old_password: oldPassword, new_password: newPassword } }),
@@ -141,6 +145,8 @@ export const api = {
 
   settings: () => request('/api/settings'),
   saveSettings: (data) => request('/api/settings', { method: 'POST', body: data }),
+  security: () => request('/api/security'),
+  saveSecurity: (data) => request('/api/security', { method: 'POST', body: data }),
 
   apps: () => request('/api/apps'),
   activeTasks: () => request('/api/apps/active'),

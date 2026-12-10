@@ -21,16 +21,20 @@ import (
 
 // User 面板账号。密码只保存 PBKDF2 哈希。
 type User struct {
-	ID          string     `json:"id"`
-	Username    string     `json:"username"`
-	PwdHash     string     `json:"pwd_hash"`
-	Role        string     `json:"role"` // admin
-	MustChange  bool       `json:"must_change_pwd"`
-	CreatedAt   time.Time  `json:"created_at"`
-	LastLoginAt *time.Time `json:"last_login_at,omitempty"`
-	LastLoginIP string     `json:"last_login_ip,omitempty"`
-	FailedCount int        `json:"failed_count,omitempty"`
-	LockedUntil *time.Time `json:"locked_until,omitempty"`
+	ID           string     `json:"id"`
+	Username     string     `json:"username"`
+	PwdHash      string     `json:"pwd_hash"`
+	Role         string     `json:"role"` // admin
+	MustChange   bool       `json:"must_change_pwd"`
+	CreatedAt    time.Time  `json:"created_at"`
+	LastLoginAt  *time.Time `json:"last_login_at,omitempty"`
+	LastLoginIP  string     `json:"last_login_ip,omitempty"`
+	FailedCount  int        `json:"failed_count,omitempty"`
+	LockedUntil  *time.Time `json:"locked_until,omitempty"`
+	TOTPSecret   string     `json:"totp_secret,omitempty"`
+	TOTPEnabled  bool       `json:"totp_enabled,omitempty"`
+	TOTPLastStep int64      `json:"totp_last_step,omitempty"`
+	Recovery     []string   `json:"recovery_hashes,omitempty"`
 }
 
 // Session 登录会话。Cookie 中是明文 token，这里只存 SHA-256。
