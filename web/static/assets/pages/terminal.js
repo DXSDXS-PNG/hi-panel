@@ -9,7 +9,6 @@ export async function render(root, ctx) {
       <div class="page-head">
         <div>
           <h2>终端</h2>
-          <p>浏览器里的命令行，连的是这台服务器本地的 shell。日常操作建议优先用图形界面，避免误操作。</p>
         </div>
         <div class="actions">
           <button class="btn btn-ghost" id="term-reconnect">${icon('refresh', 15)} 重新连接</button>
@@ -17,8 +16,7 @@ export async function render(root, ctx) {
         </div>
       </div>
       <div class="notice warn">${icon('alert', 18)}<div>
-        终端以面板进程权限运行（通常是 <strong>root</strong>），命令会直接生效且没有二次确认。
-        不熟悉命令时请先查询资料；对系统关键文件操作前建议备份。
+        终端以 <strong>root</strong> 运行，命令会直接生效。
       </div></div>
       <div class="term-wrap">
         <div class="term-shell">

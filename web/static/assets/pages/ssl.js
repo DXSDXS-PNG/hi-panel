@@ -13,7 +13,6 @@ export async function render(root, ctx) {
       <div class="page-head">
         <div>
           <h2>SSL 证书</h2>
-          <p>申请免费 DV 域名证书，全站 HTTPS。证书在你这台服务器上申请和续签，不经过平台。</p>
         </div>
         <div class="actions">
           <button class="btn btn-ghost" id="ssl-acme">${icon('download', 15)} 安装 acme.sh</button>
@@ -25,21 +24,9 @@ export async function render(root, ctx) {
       <div class="grid grid-3" id="ssl-summary"></div>
       <div class="card">
         <div class="card-head">
-          <div><h3>域名与证书</h3><div class="sub">共 90 天有效期，到期前 30 天自动续签</div></div>
+          <div><h3>域名与证书</h3></div>
         </div>
         <div id="ssl-table"><div class="empty"><div class="ico">${icon('shield', 24)}</div><h4>正在读取证书状态…</h4></div></div>
-      </div>
-      <div class="card">
-        <div class="card-head"><div><h3>关于免费证书</h3><div class="sub">请先了解这些事实，避免踩坑</div></div></div>
-        <div class="card-body">
-          <dl class="kv">
-            <dt>证书类型</dt><dd>免费 DV（域名验证）证书，由 Let's Encrypt / ZeroSSL 等公共 CA 签发，适合个人网站和小型项目。</dd>
-            <dt>有效期</dt><dd>90 天，面板会在到期前 30 天自动续签；续签失败会在此页和首页提醒。</dd>
-            <dt>申请条件</dt><dd>域名已解析到本机公网 IP，80 端口可从外网访问。内网或未备案域名无法通过 HTTP-01 验证。</dd>
-            <dt>频率限制</dt><dd>同一域名不会强制 24 小时限制；面板只阻止并发申请。证书仍有效时重复签发会消耗 CA 配额（Let's Encrypt 同一组域名每周最多 5 张重复证书），请确认后再操作。</dd>
-            <dt>不承诺</dt><dd>免费证书不提供企业级身份认证或赔付保障；如业务需要，请购买商业证书。</dd>
-          </dl>
-        </div>
       </div>
     </div>`;
 
@@ -65,9 +52,7 @@ export async function render(root, ctx) {
     if (!data.available) {
       parts.push(notice('warn', `${esc(data.hint)}`));
     } else if (!data.acme_installed) {
-      parts.push(notice('warn', '未检测到 acme.sh。点击右上角「安装 acme.sh」自动安装，或在服务器执行 <code>curl https://get.acme.sh | sh -s email=你的邮箱</code>。'));
-    } else if (!data.email) {
-      parts.push(notice('info', '还没有填写证书联系邮箱。建议到「设置」里填写，ZeroSSL 等 CA 需要用它注册账号。'));
+      parts.push(notice('warn', '未检测到 acme.sh。'));
     }
     const failing = (data.certs || []).filter((c) => c.fail_count >= 3);
     if (failing.length) {
@@ -96,7 +81,6 @@ export async function render(root, ctx) {
     if (!rows.length) {
       box.innerHTML = emptyState({
         iconName: 'globe', title: '还没有可申请证书的域名',
-        desc: '请先到「网站」里创建站点，绑定域名后再回来申请证书。',
       });
       return;
     }
@@ -174,7 +158,6 @@ export async function render(root, ctx) {
     body.style.display = 'grid';
     body.style.gap = '14px';
     body.innerHTML = `
-      ${notice('info', '申请前请确认：① 域名已解析到本机公网 IP ② 安全组和防火墙放行 80 端口 ③ 网站可以正常打开。')}
       <label class="field"><span class="label">选择域名</span>
         <select class="select" id="iss-domain">
           ${domains.map((d) => `<option value="${esc(d.domain)}">${esc(d.domain)}</option>`).join('')}
@@ -183,10 +166,9 @@ export async function render(root, ctx) {
       <div id="iss-warn"></div>
       <label class="field"><span class="label">验证方式</span>
         <select class="select" id="iss-method">
-          <option value="http01">HTTP-01（推荐：自动写入网站目录验证）</option>
-          <option value="dns01" disabled>DNS-01（后续版本支持）</option>
+          <option value="http01">HTTP-01</option>
+          <option value="dns01" disabled>DNS-01（暂不支持）</option>
         </select>
-        <span class="hint">DNS-01 需要 DNS 服务商 API 密钥，当前版本暂不支持。</span>
       </label>
       <label class="field"><span class="label">证书机构</span>
         <select class="select" id="iss-ca">
@@ -195,7 +177,6 @@ export async function render(root, ctx) {
       </label>
       <label class="field"><span class="label">验证用网站根目录</span>
         <input class="input mono" id="iss-root" />
-        <span class="hint">CA 会访问 http://域名/.well-known/acme-challenge/ 下的文件</span>
       </label>
       <div id="iss-log" class="hidden"><pre class="log-view" style="max-height:220px"></pre></div>`;
     const sel = body.querySelector('#iss-domain');
@@ -208,7 +189,7 @@ export async function render(root, ctx) {
     const syncWarn = () => {
       const c = (data.certs || []).find((x) => x.domain === sel.value);
       if (c && c.days_left > 30) {
-        warnBox.innerHTML = notice('warn', `该域名已有证书，剩余 ${c.days_left} 天。重新申请会消耗 CA 配额，Let's Encrypt 同一组域名每周最多 5 张重复证书。`);
+        warnBox.innerHTML = notice('warn', `该域名已有证书，剩余 ${c.days_left} 天。重新申请会消耗 CA 配额。`);
       } else {
         warnBox.innerHTML = '';
       }
@@ -220,7 +201,6 @@ export async function render(root, ctx) {
 
     const m = modal({
       title: '申请免费证书',
-      subtitle: '通常 30 秒到 2 分钟完成，请保持页面打开',
       size: 'wide',
       body,
       footer: [
@@ -299,8 +279,7 @@ export async function render(root, ctx) {
 
   function openInstallAcme() {
     const body = `<label class="field"><span class="label">联系邮箱（用于 CA 注册，可选）</span>
-      <input class="input" id="acme-email" type="email" placeholder="you@example.com" value="${esc(data?.email || '')}" />
-      <span class="hint">会执行 acme.sh 官方安装脚本（需要服务器能访问外网）</span></label>
+      <input class="input" id="acme-email" type="email" placeholder="you@example.com" value="${esc(data?.email || '')}" /></label>
       <div id="acme-log" class="hidden"><pre class="log-view" style="max-height:240px"></pre></div>`;
     const m = modal({
       title: '安装 acme.sh',

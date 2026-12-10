@@ -14,7 +14,6 @@ export async function render(root) {
       <div class="page-head">
         <div>
           <h2>应用商店</h2>
-          <p>系统包安装默认运行环境；PHP 多版本走 Docker，版本和扩展互不影响。</p>
         </div>
         <div class="actions">
           <button class="btn btn-ghost" id="apps-refresh">${icon('refresh', 15)} 刷新</button>
@@ -27,7 +26,6 @@ export async function render(root) {
         <div class="card-head">
           <div>
             <h3>运行环境</h3>
-            <div class="sub">Nginx / PHP-FPM / MariaDB / Redis，安装后可在网站和终端里使用</div>
           </div>
           <div class="tabs" style="display:flex;gap:6px">
             <button class="btn btn-primary btn-sm">运行环境</button>
@@ -45,7 +43,6 @@ export async function render(root) {
         <div class="card-head">
           <div>
             <h3>PHP 多版本（Docker）</h3>
-            <div class="sub">每个版本独立容器、独立 php.ini，只监听 127.0.0.1，建站时可直接选版本</div>
           </div>
           <button class="btn btn-primary btn-sm" id="php-install">${icon('plus', 14)} 安装 PHP 版本</button>
         </div>
@@ -82,15 +79,14 @@ function renderNotice() {
   const box = document.getElementById('apps-notice');
   const parts = [];
   if (!data.package_manager) {
-    parts.push(notice('warn', '当前系统没有检测到 apt / dnf / yum，应用商店只能查看，不能自动安装。'));
+    parts.push(notice('warn', '未检测到 apt / dnf / yum，不能自动安装。'));
   }
-  parts.push(notice('info', '安装走发行版软件包，不会编译源码。MariaDB 安装后 root 默认使用系统认证，请到「终端」执行 <code>mariadb</code> 后自行设置密码。'));
   if (phpData && !phpData.docker?.available) {
-    parts.push(notice('warn', `PHP 多版本需要 Docker：${esc(phpData.docker?.message || '请先安装 Docker')}`));
+    parts.push(notice('warn', esc(phpData.docker?.message || 'Docker 不可用')));
   }
   const running = (data.jobs || []).find((j) => j.status === 'running');
   if (running) {
-    parts.push(notice('warn', `有安装任务正在进行（${esc(running.app_id)}），完成前不能启动新的安装。`));
+    parts.push(notice('warn', `有安装任务正在进行（${esc(running.app_id)}）。`));
   }
   box.innerHTML = parts.join('');
 }
@@ -102,11 +98,11 @@ function renderSummary() {
   const pm = data.package_manager ? data.package_manager.toUpperCase() : '未检测到';
   document.getElementById('apps-summary').innerHTML = `
     <div class="card stat"><div class="stat-top"><div class="stat-icon">${icon('box', 18)}</div><div class="stat-label">已安装</div></div>
-      <div class="stat-value">${installed}<small>个</small></div><div class="stat-sub">运行环境组件</div></div>
+      <div class="stat-value">${installed}<small>个</small></div></div>
     <div class="card stat"><div class="stat-top"><div class="stat-icon">${icon('activity', 18)}</div><div class="stat-label">运行中</div></div>
-      <div class="stat-value">${running}<small>个</small></div><div class="stat-sub">systemd 服务正常</div></div>
+      <div class="stat-value">${running}<small>个</small></div></div>
     <div class="card stat"><div class="stat-top"><div class="stat-icon">${icon('terminal', 18)}</div><div class="stat-label">包管理器</div></div>
-      <div class="stat-value" style="font-size:20px">${esc(pm)}</div><div class="stat-sub">系统软件源</div></div>`;
+      <div class="stat-value" style="font-size:20px">${esc(pm)}</div></div>`;
 }
 
 function statusBadge(app) {
@@ -158,16 +154,8 @@ function appCard(app) {
       <div class="stat-icon" style="width:38px;height:38px">${icon(app.icon, 19)}</div>
       <div style="flex:1;min-width:0">
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><strong>${esc(app.name)}</strong>${statusBadge(app)}</div>
-        <div class="tiny muted">${esc(app.desc)}</div>
       </div>
     </div>
-    <div class="tiny" style="display:flex;flex-wrap:wrap;gap:10px 16px;color:var(--muted)">
-      <span>版本：${esc(app.version || '—')}</span>
-      <span>端口：${app.port || '—'}</span>
-      ${app.unit ? `<span>服务：<code>${esc(app.unit)}</code></span>` : ''}
-      ${app.package ? `<span>包：<code>${esc(app.package)}</code></span>` : ''}
-    </div>
-    ${app.note ? `<div class="tiny muted">${esc(app.note)}</div>` : ''}
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:auto">${action}${phpDocker}</div>
   </div>`;
 }
@@ -186,8 +174,7 @@ function renderPHP() {
   const runtimes = phpData.runtimes || [];
   if (!runtimes.length) {
     box.innerHTML = `<div class="empty"><div class="ico">${icon('box', 24)}</div>
-      <h4>还没有 Docker PHP 运行时</h4>
-      <p class="muted">点右上角「安装 PHP 版本」，选择 8.3 和常用扩展即可。</p></div>`;
+      <h4>还没有 Docker PHP 运行时</h4></div>`;
     return;
   }
   box.innerHTML = `<div class="table-wrap"><table class="table">
@@ -256,11 +243,9 @@ async function openInstall(id) {
   let closed = false;
   const body = document.createElement('div');
   body.innerHTML = `
-    ${notice('warn', `将通过 <code>${esc(data.package_manager)}</code> 安装 ${esc(app.name)}，安装过程可能需要几分钟，请保持页面打开。`)}
-    <pre class="log-view" id="app-install-log" style="max-height:340px;margin-top:12px">正在创建安装任务…</pre>`;
+    <pre class="log-view" id="app-install-log" style="max-height:340px">正在创建安装任务…</pre>`;
   const m = modal({
     title: `安装 ${app.name}`,
-    subtitle: '系统包安装，不会编译源码',
     size: 'wide',
     body,
     footer: [{ label: '关闭', variant: 'btn-ghost' }],
@@ -309,7 +294,6 @@ function openPHPInstall() {
   const defaults = new Set(['pdo_mysql', 'mbstring', 'gd', 'zip', 'opcache', 'redis']);
   const body = document.createElement('div');
   body.innerHTML = `
-    ${notice('info', '首次安装会构建 PHP 镜像（下载基础镜像 + 编译扩展），可能需要几分钟。构建完成后会启动容器并映射到 127.0.0.1。')}
     <div class="form-grid">
       <label class="field"><span class="label">PHP 版本</span>
         <select class="select" id="php-ver">
@@ -318,7 +302,6 @@ function openPHPInstall() {
       </label>
       <label class="field"><span class="label">监听端口</span>
         <input class="input mono" id="php-port" type="number" min="1024" max="65535" value="9001" />
-        <span class="hint">只绑定 127.0.0.1，不对外网开放</span>
       </label>
       <label class="field span-2"><span class="label">PHP 扩展</span>
         <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:6px 12px">
@@ -330,7 +313,6 @@ function openPHPInstall() {
   const pre = body.querySelector('#php-build-log');
   modal({
     title: '安装 PHP 运行时',
-    subtitle: 'Docker + 官方 php:<版本>-fpm 镜像',
     size: 'wide',
     body,
     footer: [

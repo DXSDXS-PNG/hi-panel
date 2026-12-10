@@ -21,7 +21,6 @@ export async function render(root, ctx) {
       <div class="page-head">
         <div>
           <h2>计划任务</h2>
-          <p>让服务器按固定时间自动执行命令，例如备份数据库、清理日志、定时重启服务。</p>
         </div>
         <div class="actions">
           <button class="btn btn-ghost" id="task-refresh">${icon('refresh', 15)} 刷新</button>
@@ -34,7 +33,7 @@ export async function render(root, ctx) {
       </div></div>
       <div id="task-notice"></div>
       <div class="card">
-        <div class="card-head"><div><h3>任务列表</h3><div class="sub">保存在 /etc/cron.d/hello-panel，由面板统一维护</div></div></div>
+        <div class="card-head"><div><h3>任务列表</h3></div></div>
         <div id="task-table"><div class="empty"><div class="ico">${icon('clock', 24)}</div><h4>正在读取…</h4></div></div>
       </div>
     </div>`;
@@ -63,7 +62,6 @@ export async function render(root, ctx) {
     if (!items.length) {
       box.innerHTML = emptyState({
         iconName: 'clock', title: '还没有计划任务',
-        desc: '创建一个任务，让服务器每天自动做一件重复的事。',
         action: '<button class="btn btn-primary" id="empty-task-create">创建第一个任务</button>',
       });
       box.querySelector('#empty-task-create')?.addEventListener('click', () => openTaskModal(null));
@@ -125,14 +123,11 @@ export async function render(root, ctx) {
         </label>
         <label class="field"><span class="label">Cron 表达式</span>
           <input class="input mono" id="t-cron" placeholder="0 3 * * *" value="${esc(task?.cron || '0 3 * * *')}" />
-          <span class="hint">分 时 日 月 周。例如 <code>0 3 * * *</code> 表示每天 3:00</span>
         </label>
         <label class="field span-2"><span class="label">执行命令</span>
-          <textarea class="textarea mono" id="t-command" style="min-height:110px" placeholder="例如：tar -czf /www/backup/site-$(date +%F).tar.gz /www/wwwroot/example.com">${esc(task?.command || '')}</textarea>
-          <span class="hint">以 root 执行。命令里可以用 <code>$(date +%F)</code> 这样的 shell 语法。</span>
+          <textarea class="textarea mono" id="t-command" style="min-height:110px" placeholder="tar -czf /www/backup/site-$(date +%F).tar.gz /www/wwwroot/example.com">${esc(task?.command || '')}</textarea>
         </label>
-      </div>
-      <div class="notice">${icon('info', 18)}<div>保存后可在列表里点「运行」立即测试一次，确认命令输出正常再启用。</div></div>`;
+      </div>`;
 
     const cronInput = body.querySelector('#t-cron');
     body.querySelector('#t-preset').addEventListener('change', (e) => {

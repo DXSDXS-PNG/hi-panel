@@ -19,16 +19,16 @@ import * as settingsPage from './pages/settings.js';
 const appEl = document.getElementById('app');
 
 const PAGES = [
-  { key: 'overview', label: '概览', icon: 'overview', desc: '服务器状态一眼看清', group: '常用', page: overviewPage },
-  { key: 'files', label: '文件', icon: 'folder', desc: '上传、下载、在线编辑', group: '常用', page: filesPage },
-  { key: 'sites', label: '网站', icon: 'globe', desc: '一键建站与 Nginx 配置', group: '常用', page: sitesPage },
-  { key: 'ssl', label: 'SSL 证书', icon: 'shield', desc: '免费 DV 证书与自动续签', group: '常用', page: sslPage },
-  { key: 'appstore', label: '应用商店', icon: 'box', desc: '安装 Nginx / PHP / 数据库 / Redis', group: '运维', page: appstorePage },
-  { key: 'system', label: '进程与服务', icon: 'activity', desc: '服务、进程、端口、Docker', group: '运维', page: systemPage },
-  { key: 'tasks', label: '计划任务', icon: 'clock', desc: '定时执行命令', group: '运维', page: tasksPage },
-  { key: 'logs', label: '日志', icon: 'file-text', desc: '查看服务与网站日志', group: '运维', page: logsPage },
-  { key: 'terminal', label: '终端', icon: 'terminal', desc: '浏览器里的命令行', group: '运维', page: terminalPage },
-  { key: 'settings', label: '设置', icon: 'settings', desc: '账号与面板配置', group: '其他', page: settingsPage },
+  { key: 'overview', label: '概览', icon: 'overview', group: '常用', page: overviewPage },
+  { key: 'files', label: '文件', icon: 'folder', group: '常用', page: filesPage },
+  { key: 'sites', label: '网站', icon: 'globe', group: '常用', page: sitesPage },
+  { key: 'ssl', label: 'SSL 证书', icon: 'shield', group: '常用', page: sslPage },
+  { key: 'appstore', label: '应用商店', icon: 'box', group: '运维', page: appstorePage },
+  { key: 'system', label: '进程与服务', icon: 'activity', group: '运维', page: systemPage },
+  { key: 'tasks', label: '计划任务', icon: 'clock', group: '运维', page: tasksPage },
+  { key: 'logs', label: '日志', icon: 'file-text', group: '运维', page: logsPage },
+  { key: 'terminal', label: '终端', icon: 'terminal', group: '运维', page: terminalPage },
+  { key: 'settings', label: '设置', icon: 'settings', group: '其他', page: settingsPage },
 ];
 
 const state = {
@@ -101,29 +101,14 @@ function renderFatal(err) {
 
 // ---------- 登录 / 初始化 ----------
 
-function authArt(title, subtitle, points) {
+function authArt() {
   return `
     <div class="auth-art">
       <div class="auth-brand">
         <img src="/assets/img/logo.svg" alt="" />
         <div>
           <strong>你好面板</strong>
-          <span>HELLO PANEL · 让你的服务器好管一点</span>
         </div>
-      </div>
-      <div class="auth-hero">
-        <h1>${title}</h1>
-        <p>${subtitle}</p>
-        <ul class="auth-points">
-          ${points.map((p) => `<li>${icon('check', 20)}<span>${p}</span></li>`).join('')}
-        </ul>
-      </div>
-      <div class="auth-art-foot">
-        <span>本地部署</span>
-        <span>·</span>
-        <span>凭证不出你的服务器</span>
-        <span>·</span>
-        <span>无第三方追踪</span>
       </div>
     </div>`;
 }
@@ -137,18 +122,9 @@ function authShell(art, card) {
 function renderLogin() {
   shellEl = null;
   authShell(
-    authArt(
-      '服务器管理，<br>本该<em>这么简单</em>',
-      '不用记命令、不用配 SSH。登录后在网页里点一点，就能建站、传文件、开证书。',
-      [
-        '文件、网站、证书、进程，一个网页全搞定',
-        '免费 SSL 证书自动申请、自动续签',
-        '所有数据留在你的服务器，我们不中转流量',
-      ],
-    ),
+    authArt(),
     `<div class="auth-card">
       <h2>欢迎回来</h2>
-      <p class="auth-sub">登录 ${esc(state.meta?.panel_name || '你好面板')}，开始管理你的服务器</p>
       <form class="auth-form" id="login-form" autocomplete="on">
         <div class="auth-error" id="login-error"></div>
         <label class="field">
@@ -164,7 +140,7 @@ function renderLogin() {
         </label>
         <button class="btn btn-primary btn-lg btn-block" type="submit" id="login-submit">登录面板</button>
       </form>
-      <p class="auth-tip">忘记密码？通过 SSH 登录服务器：先 <code>systemctl stop hello-panel</code>，再执行 <code>hello-panel reset-password -config /etc/hello-panel/config.json</code>，最后启动服务。</p>
+      <p class="auth-tip">忘记密码：<code>hello-panel reset-password</code></p>
       <p class="auth-tip center">${esc(state.meta?.hostname || '')} · v${esc(state.meta?.version || '')}</p>
     </div>`,
   );
@@ -207,29 +183,18 @@ function renderLogin() {
 function renderSetup() {
   shellEl = null;
   authShell(
-    authArt(
-      '第一次见面，<br>先给面板<em>上个锁</em>',
-      '这是你服务器的管理面板。创建一个属于你的管理员账号，之后凭它登录。',
-      [
-        '账号密码只保存在这台服务器的面板数据目录',
-        '密码使用 PBKDF2 加盐哈希，无法被还原',
-        '首次登录后仍可随时修改密码',
-      ],
-    ),
+    authArt(),
     `<div class="auth-card">
       <h2>创建管理员账号</h2>
-      <p class="auth-sub">面板还没有初始化。设置好账号密码后，即可开始使用。</p>
       <form class="auth-form" id="setup-form">
         <div class="auth-error" id="setup-error"></div>
         <label class="field">
           <span class="label">管理员用户名</span>
-          <input class="input" name="username" placeholder="例如 admin" pattern="[a-zA-Z][a-zA-Z0-9_]{2,31}" required />
-          <span class="hint">字母开头，3-32 位，只能包含字母、数字、下划线</span>
+          <input class="input" name="username" placeholder="admin" pattern="[a-zA-Z][a-zA-Z0-9_]{2,31}" required />
         </label>
         <label class="field">
           <span class="label">设置密码</span>
           <input class="input" type="password" name="password" minlength="8" required />
-          <span class="hint">至少 8 位，建议字母 + 数字 + 符号混合</span>
         </label>
         <label class="field">
           <span class="label">再输一次密码</span>
@@ -237,7 +202,6 @@ function renderSetup() {
         </label>
         <button class="btn btn-primary btn-lg btn-block" type="submit" id="setup-submit">创建并进入面板</button>
       </form>
-      <p class="auth-tip">提示：如果是通过安装脚本部署，页面通常已完成初始化，直接登录即可。</p>
     </div>`,
   );
 
@@ -273,14 +237,9 @@ function renderSetup() {
 function renderForcedPassword() {
   shellEl = null;
   authShell(
-    authArt(
-      '最后一步：<br>把初始密码<em>换掉</em>',
-      '为了安全，安装脚本生成的是临时密码，首次登录必须修改。',
-      ['新密码至少 8 位', '不要使用 admin、12345678 等常见密码', '修改后其他设备的登录会立即失效'],
-    ),
+    authArt(),
     `<div class="auth-card">
       <h2>设置新密码</h2>
-      <p class="auth-sub">首次登录需要先修改安装时生成的初始密码。</p>
       <form class="auth-form" id="pwd-form">
         <div class="auth-error" id="pwd-error"></div>
         <label class="field">
@@ -370,10 +329,8 @@ function renderShell() {
           <button class="btn-icon menu-toggle" id="menu-toggle" aria-label="菜单">${icon('menu', 20)}</button>
           <div>
             <h1 id="topbar-title">概览</h1>
-            <div class="crumb" id="topbar-crumb">服务器状态一眼看清</div>
           </div>
           <div class="topbar-actions">
-            <button class="btn-icon" id="topbar-help" title="安全提示">${icon('shield', 18)}</button>
             <button class="user-chip" id="user-chip" type="button">
               <span class="avatar">${esc((state.user?.username || 'A').slice(0, 1).toUpperCase())}</span>
               <span class="user-name">${esc(state.user?.username || '')}</span>
@@ -399,16 +356,6 @@ function renderShell() {
       { sep: true },
       { label: '退出登录', icon: 'logout', danger: true, onClick: () => logout() },
     ]);
-  });
-  document.getElementById('topbar-help').addEventListener('click', () => {
-    modal({
-      title: '安全提示',
-      body: `<div class="notice">${icon('shield', 18)}<div>
-        面板以 ${esc(state.meta?.features?.linux ? 'root' : '当前用户')} 权限运行，请使用强密码并妥善保管。
-        公网访问建议只开放面板端口，并在云厂商安全组中限制来源 IP。</div></div>
-        <p class="tiny muted">你好面板不会上传你的文件、命令或凭证；除你主动配置的平台地址外，不向任何第三方发送数据。</p>`,
-      footer: [{ label: '知道了', variant: 'btn-primary' }],
-    });
   });
 
   if (!hashBound) {
@@ -450,7 +397,7 @@ async function route() {
   const title = document.getElementById('topbar-title');
   const crumb = document.getElementById('topbar-crumb');
   if (title) title.textContent = page.label;
-  if (crumb) crumb.textContent = page.desc;
+  if (crumb) crumb.textContent = '';
   document.title = `${page.label} · ${state.meta?.panel_name || '你好面板'}`;
   const root = document.getElementById('page');
   root.innerHTML = '<div class="page"><div class="skeleton" style="height:120px"></div><div class="skeleton" style="height:260px"></div></div>';
@@ -479,13 +426,12 @@ function openChangePassword() {
   const body = document.createElement('div');
   body.innerHTML = `
     <label class="field"><span class="label">当前密码</span><input class="input" type="password" name="old" autocomplete="current-password" /></label>
-    <label class="field"><span class="label">新密码</span><input class="input" type="password" name="new" autocomplete="new-password" /><span class="hint">至少 8 位，建议字母 + 数字 + 符号</span></label>
+    <label class="field"><span class="label">新密码</span><input class="input" type="password" name="new" autocomplete="new-password" /></label>
     <label class="field"><span class="label">确认新密码</span><input class="input" type="password" name="new2" autocomplete="new-password" /></label>`;
   body.style.display = 'grid';
   body.style.gap = '14px';
   const m = modal({
     title: '修改登录密码',
-    subtitle: '修改成功后，其他设备上的登录会立即失效',
     body,
     footer: [
       { label: '取消', variant: 'btn-ghost' },

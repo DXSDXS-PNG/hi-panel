@@ -16,7 +16,6 @@ export async function render(root, ctx) {
       <div class="page-head">
         <div>
           <h2>日志</h2>
-          <p>排查网站打不开、服务启动失败时，先来这里看日志。支持按关键字过滤。</p>
         </div>
         <div class="actions">
           <button class="btn btn-ghost" id="log-refresh">${icon('refresh', 15)} 刷新</button>
@@ -59,8 +58,7 @@ export async function render(root, ctx) {
   function renderLogsTab() {
     if (!sources.length) {
       content.innerHTML = emptyState({
-        iconName: 'file-text', title: '没有可查看的日志',
-        desc: '没有检测到 systemd 服务日志或 /var/log 下的日志文件。',
+        iconName: 'file-text', title: '没有可用的日志源',
       });
       return;
     }
@@ -133,7 +131,7 @@ export async function render(root, ctx) {
     content.innerHTML = `
       <div class="card-body tight">
         <div class="card-head" style="border-bottom:1px solid var(--border)">
-          <div><h3>操作审计</h3><div class="sub">只记录动作与对象，不记录密码、命令输出或文件内容</div></div>
+          <div><h3>操作审计</h3></div>
           <span class="right muted tiny" id="audit-meta"></span>
         </div>
         <div id="audit-table"><div class="empty"><div class="ico">${icon('shield', 24)}</div><h4>正在读取…</h4></div></div>
@@ -149,7 +147,7 @@ export async function render(root, ctx) {
       const items = res.items || [];
       document.getElementById('audit-meta').textContent = `最近 ${items.length} 条`;
       if (!items.length) {
-        box.innerHTML = emptyState({ iconName: 'shield', title: '还没有审计记录', desc: '登录、删除文件、改配置等操作会记录在这里。' });
+        box.innerHTML = emptyState({ iconName: 'shield', title: '还没有审计记录' });
         return;
       }
       box.innerHTML = `<div class="table-wrap"><table class="table">

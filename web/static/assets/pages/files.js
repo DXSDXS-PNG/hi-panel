@@ -21,7 +21,6 @@ export async function render(root, ctx) {
       <div class="page-head">
         <div>
           <h2>文件管理</h2>
-          <p>像用电脑资源管理器一样管理服务器文件。拖拽文件到下方区域即可上传。</p>
         </div>
         <div class="actions">
           <input type="file" id="file-input" multiple hidden />
@@ -52,7 +51,7 @@ export async function render(root, ctx) {
           <span class="muted tiny" id="files-count">—</span>
           <span class="right mono tiny muted" id="files-path"></span>
         </div>
-        <div class="dropzone" id="dropzone" style="margin:0 18px 16px">${icon('upload-cloud', 16)} 把文件拖到这里上传到当前目录</div>
+        <div class="dropzone" id="dropzone" style="margin:0 18px 16px">${icon('upload-cloud', 16)}</div>
       </div>
     </div>`;
 
@@ -216,7 +215,6 @@ export async function render(root, ctx) {
     if (!entries.length) {
       tableBox.innerHTML = emptyState({
         iconName: 'folder-open', title: '这个目录是空的',
-        desc: '上传文件，或者新建一个文件夹开始整理。',
         action: '<button class="btn btn-primary btn-sm" data-empty-upload>上传文件</button>',
       });
       tableBox.querySelector('[data-empty-upload]')?.addEventListener('click', () => input.click());
@@ -361,7 +359,6 @@ export async function render(root, ctx) {
       title: '修改权限',
       label: '权限（八进制）',
       value: entry.mode_oct || '644',
-      hint: '例如 644（文件）、755（目录或可执行脚本）、600（仅本人可读写）',
     });
     if (!mode) return;
     try {
@@ -412,7 +409,6 @@ export async function render(root, ctx) {
       title: '压缩文件',
       label: '压缩包路径（.zip / .tar.gz）',
       value: join(cwd, `archive-${ts}.zip`),
-      hint: `将压缩 ${list.length} 项。支持 .zip、.tar.gz、.tgz、.tar`,
     });
     if (!dest) return;
     try {
@@ -434,7 +430,6 @@ export async function render(root, ctx) {
       title: '解压文件',
       label: '解压到目录',
       value: cwd,
-      hint: '解压会自动防护非法路径，不会覆盖到目录之外',
     });
     if (!dest) return;
     try {

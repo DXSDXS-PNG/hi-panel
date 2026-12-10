@@ -15,7 +15,6 @@ export async function render(root, ctx) {
       <div class="page-head">
         <div>
           <h2>进程与服务</h2>
-          <p>管理系统服务、查看资源占用、定位端口冲突。结束进程前请确认它不会影响网站运行。</p>
         </div>
         <div class="actions">
           <button class="btn btn-ghost" id="sys-refresh">${icon('refresh', 15)} 刷新</button>
@@ -82,7 +81,7 @@ export async function render(root, ctx) {
       <div class="table-wrap"><table class="table" id="svc-table">
         <thead><tr><th>服务</th><th>状态</th><th class="hide-sm">开机自启</th><th></th></tr></thead>
         <tbody>${items.map(serviceRow).join('')}</tbody>
-      </table></div>${items.length ? '' : emptyState({ iconName: 'server', title: '没有找到服务', desc: '当前系统没有可管理的 systemd 服务。' })}`;
+      </table></div>${items.length ? '' : emptyState({ iconName: 'server', title: '没有找到服务' })}`;
     const q = content.querySelector('#svc-q');
     q?.addEventListener('input', () => {
       const kw = q.value.trim().toLowerCase();
@@ -163,9 +162,8 @@ export async function render(root, ctx) {
     content.innerHTML = `
       <div class="card-head" style="border-bottom:1px solid var(--border)">
         <div class="input-group" style="max-width:320px;width:100%">
-          <input class="input" id="proc-q" placeholder="按名称或命令搜索进程" />
+          <input class="input" id="proc-q" placeholder="搜索进程" />
         </div>
-        <span class="muted tiny right">按 CPU 占用排序 · 每 5 秒刷新</span>
       </div>
       <div class="table-wrap"><table class="table" id="proc-table">
         <thead><tr><th>PID</th><th>进程</th><th class="hide-sm">用户</th><th class="num">CPU</th><th class="num">内存</th><th class="hide-sm">命令</th><th></th></tr></thead>
@@ -239,7 +237,7 @@ export async function render(root, ctx) {
         <td>${esc(p.name || '—')}</td>
         <td class="mono tiny">${p.pid || '—'}</td>
       </tr>`).join('')}</tbody>
-    </table></div>` : emptyState({ iconName: 'wifi', title: '没有监听的端口', desc: '当前没有服务在监听 TCP 端口。' });
+    </table></div>` : emptyState({ iconName: 'wifi', title: '没有监听的端口' });
     if (notify) toast('已刷新');
   }
 
@@ -247,7 +245,7 @@ export async function render(root, ctx) {
   async function loadDocker(notify = false) {
     const data = await api.docker();
     if (!data.available) {
-      content.innerHTML = `<div style="padding:20px">${notice('warn', esc(data.reason) + '<br><span class="tiny">安装 Docker：<code>curl -fsSL https://get.docker.com | sh</code></span>')}</div>`;
+      content.innerHTML = `<div style="padding:20px">${notice('warn', esc(data.reason))}</div>`;
       return;
     }
     const items = data.items || [];
@@ -264,7 +262,7 @@ export async function render(root, ctx) {
           <button class="btn-icon danger" data-docker-del="${esc(c.id)}" data-name="${esc(c.name)}" title="删除">${icon('trash', 15)}</button>
         </div></td>
       </tr>`).join('')}</tbody>
-    </table></div>` : emptyState({ iconName: 'box', title: '还没有容器', desc: '用命令 docker run 启动一个容器后，这里会显示出来。' });
+    </table></div>` : emptyState({ iconName: 'box', title: '还没有容器' });
     content.querySelectorAll('[data-docker]').forEach((b) => b.addEventListener('click', () => dockerAction(b.dataset.docker, b.dataset.action)));
     content.querySelectorAll('[data-docker-logs]').forEach((b) => b.addEventListener('click', () => showDockerLogs(b.dataset.dockerLogs, b.dataset.name)));
     content.querySelectorAll('[data-docker-del]').forEach((b) => b.addEventListener('click', () => dockerRemove(b.dataset.dockerDel, b.dataset.name)));

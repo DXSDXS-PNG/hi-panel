@@ -16,7 +16,6 @@ export async function render(root, ctx) {
       <div class="page-head">
         <div>
           <h2>${esc(ctx.meta?.hostname || '我的服务器')}</h2>
-          <p>${ctx.meta?.features?.linux ? '这里是服务器的实时状态，数据每 5 秒刷新一次。' : '当前是本地预览环境（非 Linux），部分功能仅 Linux 服务器可用。'}</p>
         </div>
         <div class="actions">
           <span class="badge badge-green"><i></i>运行正常</span>
@@ -57,7 +56,7 @@ export async function render(root, ctx) {
       <div class="grid grid-2-1">
         <div class="card">
           <div class="card-head">
-            <div><h3>性能趋势</h3><div class="sub">最近 5 分钟 · 每 2 秒采样</div></div>
+            <div><h3>性能趋势</h3></div>
             <div class="card-actions chart-legend">
               <span><i style="background:#2563eb"></i>CPU</span>
               <span><i style="background:#0ea5e9"></i>内存</span>
@@ -68,7 +67,7 @@ export async function render(root, ctx) {
           </div>
         </div>
         <div class="card">
-          <div class="card-head"><div><h3>服务器信息</h3><div class="sub">系统与运行环境</div></div></div>
+          <div class="card-head"><div><h3>服务器信息</h3></div></div>
           <div class="card-body">
             <dl class="kv" id="ov-info"></dl>
           </div>
@@ -77,7 +76,7 @@ export async function render(root, ctx) {
 
       <div class="grid grid-3">
         <div class="card">
-          <div class="card-head"><div><h3>网络流量</h3><div class="sub">全部网卡合计</div></div><span class="badge badge-blue">${icon('wifi', 12)}</span></div>
+          <div class="card-head"><div><h3>网络流量</h3></div><span class="badge badge-blue">${icon('wifi', 12)}</span></div>
           <div class="card-body">
             <div class="grid grid-2">
               <div class="mini"><span class="k">下行速度</span><span class="v" id="ov-rx-rate">—</span></div>
@@ -89,12 +88,12 @@ export async function render(root, ctx) {
         </div>
 
         <div class="card">
-          <div class="card-head"><div><h3>磁盘空间</h3><div class="sub">按挂载点统计</div></div></div>
+          <div class="card-head"><div><h3>磁盘空间</h3></div></div>
           <div class="card-body tight"><div id="ov-disks" class="empty" style="padding:30px">正在读取…</div></div>
         </div>
 
         <div class="card">
-          <div class="card-head"><div><h3>快捷操作</h3><div class="sub">常用功能一步到达</div></div></div>
+          <div class="card-head"><div><h3>快捷操作</h3></div></div>
           <div class="card-body">
             <div class="list">
               <button class="list-row" data-go="files" style="border:none;background:none;text-align:left;cursor:pointer;width:100%">
@@ -205,7 +204,7 @@ export async function render(root, ctx) {
     if (!box) return;
     if (!disks.length) {
       box.className = 'empty';
-      box.innerHTML = `<div class="ico">${icon('disk', 22)}</div><h4>没有检测到磁盘</h4><p>虚拟化环境可能不暴露磁盘信息</p>`;
+      box.innerHTML = `<div class="ico">${icon('disk', 22)}</div><h4>没有检测到磁盘</h4>`;
       return;
     }
     box.className = '';
@@ -241,16 +240,7 @@ export async function render(root, ctx) {
 
   // 首次使用引导
   try {
-    const sites = await api.sites();
-    if (!sites.sites?.length) {
-      const box = document.getElementById('ov-notices');
-      if (box && !box.innerHTML) {
-        box.innerHTML = `<div class="notice">${icon('info', 18)}<div>
-          还没有网站。可以先到「网站」里创建一个，或到「文件」里上传你的网站程序。
-          ${sites.nginx?.installed ? '' : '<br><span class="tiny">检测到未安装 Nginx，建站前需要先安装：apt install -y nginx 或 dnf install -y nginx</span>'}
-        </div></div>`;
-      }
-    }
+    await api.sites();
   } catch { /* 忽略 */ }
 }
 

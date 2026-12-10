@@ -13,7 +13,6 @@ export async function render(root, ctx) {
       <div class="page-head">
         <div>
           <h2>网站</h2>
-          <p>填个域名、选个目录，面板自动生成 Nginx 配置并做语法校验，改坏了会自动回滚。</p>
         </div>
         <div class="actions">
           <button class="btn btn-ghost" id="site-scan">${icon('search', 15)} 扫描已有站点</button>
@@ -52,7 +51,7 @@ export async function render(root, ctx) {
     const box = document.getElementById('site-notice');
     const n = data?.nginx || {};
     if (!n.installed) {
-      box.innerHTML = noticeHtml('warn', `未检测到 Nginx。安装后才能建站：<code>apt install -y nginx</code>（Debian/Ubuntu）或 <code>dnf install -y nginx</code>（Rocky/AlmaLinux/CentOS）。`);
+      box.innerHTML = noticeHtml('warn', '未检测到 Nginx。');
       document.getElementById('site-create').disabled = true;
       return;
     }
@@ -62,7 +61,7 @@ export async function render(root, ctx) {
       return;
     }
     if (!n.running) {
-      box.innerHTML = noticeHtml('warn', 'Nginx 已安装但当前没有运行。可以到「进程与服务」里启动 Nginx，或执行 <code>systemctl start nginx</code>。');
+      box.innerHTML = noticeHtml('warn', 'Nginx 已安装但未运行。');
       return;
     }
     box.innerHTML = '';
@@ -74,9 +73,6 @@ export async function render(root, ctx) {
     if (!sites.length) {
       box.innerHTML = emptyState({
         iconName: 'globe', title: '还没有网站',
-        desc: data?.nginx?.installed
-          ? '点击右上角「新建网站」，填入域名和目录，一分钟完成建站。'
-          : '先安装 Nginx，然后就可以在面板里一键建站了。',
         action: data?.nginx?.installed
           ? '<button class="btn btn-primary" id="empty-create">新建第一个网站</button>'
           : '',
@@ -201,11 +197,9 @@ export async function render(root, ctx) {
       <div class="form-grid">
         <label class="field span-2"><span class="label">域名</span>
           <input class="input" id="f-domain" placeholder="example.com" value="${esc(site?.domain || '')}" ${isEdit ? 'disabled' : ''} />
-          <span class="hint">不要带 http:// 或路径。域名需要先解析到这台服务器的公网 IP。</span>
         </label>
         <label class="field span-2"><span class="label">网站目录</span>
           <input class="input mono" id="f-root" placeholder="${esc((data?.web_root || '/www/wwwroot') + '/example.com')}" value="${esc(site?.root_path || '')}" />
-          <span class="hint">不存在会自动创建。程序文件上传到这个目录即可。</span>
         </label>
         <label class="field"><span class="label">网站类型</span>
           <select class="select" id="f-type">
@@ -222,27 +216,23 @@ export async function render(root, ctx) {
         <label class="field span-2" id="f-rewrite-wrap"><span class="label">规则内容（可编辑）
           <button class="btn btn-ghost btn-sm" type="button" id="f-rewrite-reset">恢复模板</button></span>
           <textarea class="textarea mono" id="f-rewrite" style="min-height:130px" spellcheck="false" placeholder="try_files $uri $uri/ /index.php?$args;"></textarea>
-          <span class="hint">这里的规则会插入 <code>location / { ... }</code>。切换模板会重新填充，也可以直接改成自己的规则。</span>
         </label>
         <label class="field" id="f-proxy-wrap" style="display:none"><span class="label">转发地址</span>
           <input class="input mono" id="f-proxy" placeholder="http://127.0.0.1:3000" value="${esc(site?.proxy_to || '')}" />
-          <span class="hint">网站收到的请求会转发给这个本地服务</span>
         </label>
         <label class="field" id="f-php-wrap" style="display:none"><span class="label">PHP 版本</span>
           <select class="select" id="f-php">
             ${phpOptions}
           </select>
-          <span class="hint">Docker 版本由「应用商店 → PHP」安装，端口只监听 127.0.0.1。</span>
         </label>
         <label class="field span-2"><span class="label">备注（可选）</span>
           <input class="input" id="f-remark" placeholder="例如：公司官网" value="${esc(site?.remark || '')}" />
         </label>
         <label class="field span-2"><span class="label">自定义 Nginx 配置（可选，高级）</span>
           <textarea class="textarea mono" id="f-custom" style="min-height:110px" spellcheck="false" placeholder="location /api/ { proxy_pass http://127.0.0.1:8080; }">${esc(site?.custom || '')}</textarea>
-          <span class="hint">会原样插入 server 块内。保存前面板会执行 nginx -t，配置有误会自动回滚。</span>
         </label>
       </div>
-      ${isEdit && site.ssl ? noticeHtml('info', '该站点已启用 HTTPS。证书由「SSL 证书」页面管理，续签后会自动重载 Nginx。') : ''}`;
+    </div>`;
     body.querySelector('#f-type').value = site?.type || 'static';
     const phpSel = body.querySelector('#f-php');
     const wantedPHP = site?.php_addr
@@ -296,7 +286,6 @@ export async function render(root, ctx) {
 
     const m = modal({
       title: isEdit ? `管理站点 · ${site.domain}` : '新建网站',
-      subtitle: isEdit ? '修改后会自动校验并重载 Nginx' : '填好域名和目录，剩下的交给面板',
       size: 'wide',
       body,
       footer: [
@@ -380,10 +369,7 @@ export async function render(root, ctx) {
       return;
     }
     const items = res.items || [];
-    const body = `<div class="notice">${icon('info', 18)}<div>
-      扫描到 ${items.length} 个已有站点配置。导入后可在面板里统一管理（不会修改现有配置）。
-    </div></div>
-    ${items.length ? `<div class="table-wrap"><table class="table">
+    const body = `${items.length ? `<div class="table-wrap"><table class="table">
       <thead><tr><th>域名</th><th>网站目录</th><th>状态</th><th></th></tr></thead>
       <tbody>${items.map((it) => `<tr>
         <td class="mono">${esc(it.domain)}</td>
@@ -393,7 +379,7 @@ export async function render(root, ctx) {
           ? badge('已导入', 'gray')
           : `<button class="btn btn-ghost btn-sm" data-import="${esc(it.domain)}" data-root="${esc(it.root || '')}">导入</button>`}</td>
       </tr>`).join('')}</tbody>
-    </table></div>` : emptyState({ iconName: 'search', title: '没有扫描到其他站点', desc: 'Nginx 配置目录里没有找到可导入的 server 配置。' })}`;
+    </table></div>` : emptyState({ iconName: 'search', title: '没有扫描到其他站点' })}`;
     const m = modal({ title: '扫描已有站点', size: 'wide', body, footer: [{ label: '关闭', variant: 'btn-ghost' }] });
     m.root.querySelectorAll('[data-import]').forEach((b) => b.addEventListener('click', async () => {
       try {
