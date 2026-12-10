@@ -50,10 +50,6 @@ export async function render(root, ctx) {
           </div>
         </div>
         <div class="table-wrap" id="files-table"></div>
-        <div class="card-foot" id="files-foot">
-          <span class="muted tiny" id="files-count">—</span>
-          <span class="right mono tiny muted" id="files-path"></span>
-        </div>
       </div>
     </div>`;
 
@@ -148,10 +144,10 @@ export async function render(root, ctx) {
     const extractBtn = document.getElementById('bulk-extract');
     const onlyArchive = count === 1 && [...selected].some((p) => /\.(zip|tar|tar\.gz|tgz)$/i.test(p));
     extractBtn.disabled = !onlyArchive;
-    document.getElementById('files-count').textContent =
-      `共 ${entries.length} 项${count ? ` · 已选 ${count} 项` : ''}`;
+    const currentPage = pageEntries();
+    const allPageSelected = currentPage.length > 0 && currentPage.every((x) => selected.has(x.path));
     document.querySelectorAll('input[data-select="all"]').forEach((el) => {
-      el.checked = count > 0 && count === entries.length;
+      el.checked = allPageSelected;
       el.indeterminate = count > 0 && count < entries.length;
     });
   }
@@ -178,7 +174,6 @@ export async function render(root, ctx) {
       renderRoots();
       renderTable();
       updateSelectionUi();
-      document.getElementById('files-path').textContent = cwd;
       document.getElementById('btn-up').disabled = !parent;
       lastPath = cwd;
     } catch (err) {

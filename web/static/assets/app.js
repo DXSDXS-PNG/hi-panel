@@ -335,7 +335,6 @@ function renderShell() {
           </div>
           <div class="topbar-actions">
             <button class="user-chip" id="user-chip" type="button">
-              <span class="avatar">${esc((state.user?.username || 'A').slice(0, 1).toUpperCase())}</span>
               <span class="user-name">${esc(state.user?.username || '')}</span>
               ${icon('chevron-down', 14)}
             </button>
