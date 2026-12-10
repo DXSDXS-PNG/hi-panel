@@ -299,19 +299,11 @@ function renderForcedPassword() {
 // ---------- 主框架 ----------
 
 function sidebarHtml() {
-  const groups = [];
-  for (const p of PAGES) {
-    let g = groups.find((x) => x.name === p.group);
-    if (!g) { g = { name: p.group, items: [] }; groups.push(g); }
-    g.items.push(p);
-  }
-  return groups.map((g) => `
-    <div class="nav-group">${esc(g.name)}</div>
-    ${g.items.map((p) => `
+  return PAGES.map((p) => `
       <a class="nav-item" data-nav="${p.key}" href="#/${p.key}">
         ${icon(p.icon, 18)}<span>${esc(p.label)}</span>
         ${p.key === 'ssl' ? '<span class="nav-badge" id="nav-ssl-badge" hidden>!</span>' : ''}
-      </a>`).join('')}`).join('');
+      </a>`).join('');
 }
 
 function renderShell() {
@@ -334,11 +326,6 @@ function renderShell() {
           </div>
         </div>
         <nav>${sidebarHtml()}</nav>
-        <div class="sidebar-foot">
-          <div class="row"><span class="status-dot"></span><span>面板运行中</span></div>
-          <div class="row" title="${esc(state.meta?.hostname || '')}">${icon('server', 13)}<span>${esc(state.meta?.hostname || '本地服务器')}</span></div>
-          <div>v${esc(state.meta?.version || '')} · ${state.meta?.features?.self_signed ? '自签 HTTPS' : 'HTTPS'}</div>
-        </div>
       </aside>
       <div class="main">
         <header class="topbar">
