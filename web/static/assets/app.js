@@ -326,6 +326,10 @@ function renderShell() {
           </div>
         </div>
         <nav>${sidebarHtml()}</nav>
+        <div class="sidebar-user" id="sidebar-user">
+          <span>${esc(state.user?.username || '')}</span>
+          ${icon('chevron-down', 14)}
+        </div>
       </aside>
       <div class="main">
         <header class="topbar">
@@ -334,10 +338,6 @@ function renderShell() {
             <h1 id="topbar-title">概览</h1>
           </div>
           <div class="topbar-actions">
-            <button class="user-chip" id="user-chip" type="button">
-              <span class="user-name">${esc(state.user?.username || '')}</span>
-              ${icon('chevron-down', 14)}
-            </button>
           </div>
         </header>
         <main class="content" id="page"></main>
@@ -351,7 +351,7 @@ function renderShell() {
   document.querySelectorAll('[data-nav]').forEach((a) => {
     a.addEventListener('click', () => document.body.classList.remove('nav-open'));
   });
-  document.getElementById('user-chip').addEventListener('click', (e) => {
+  document.getElementById('sidebar-user').addEventListener('click', (e) => {
     dropdown(e.currentTarget, [
       { label: '修改登录密码', icon: 'key', onClick: () => openChangePassword() },
       { label: '面板设置', icon: 'settings', onClick: () => navigate('settings') },

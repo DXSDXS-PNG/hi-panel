@@ -327,7 +327,7 @@ try {
   });
 
   // 打开用户菜单 → 退出登录
-  document.querySelector('#user-chip')?.dispatchEvent(new window.Event('click', { bubbles: true }));
+  document.querySelector('#sidebar-user')?.dispatchEvent(new window.Event('click', { bubbles: true }));
   await sleep(100);
   const menuButtons = [...document.querySelectorAll('.dropdown button')];
   check('用户菜单', menuButtons.length >= 3, `${menuButtons.length} 项`);

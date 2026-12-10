@@ -15,7 +15,7 @@ export async function render(root, ctx) {
     <div class="page">
       <div class="page-head">
         <div>
-          <h2>${esc(ctx.meta?.hostname || '我的服务器')}</h2>
+          <h2>概览</h2>
         </div>
         <div class="actions">
           <span class="badge badge-green"><i></i>运行正常</span>
