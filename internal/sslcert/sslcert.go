@@ -136,6 +136,11 @@ func (m *Manager) IssueDomains(domains []string, method, webroot string) (certPa
 		return "", "", time.Time{}, "", fmt.Errorf("网站根目录不存在：%s，请先创建站点", webroot)
 	}
 	acme := m.AcmePath()
+	acmeHome := m.cfg.Home
+	if acmeHome == "" {
+		acmeHome = "/root/.acme.sh"
+	}
+	_ = os.Truncate(filepath.Join(acmeHome, "acme.sh.log"), 0)
 	args := []string{"--issue"}
 	for _, d := range names {
 		args = append(args, "-d", d)

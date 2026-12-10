@@ -170,7 +170,6 @@ export async function render(root, ctx) {
           ${domains.map((d) => `<option value="${esc(d.domain)}">${esc(d.domain)}</option>`).join('')}
         </select>
       </label>
-      <div id="iss-warn"></div>
       <label class="field"><span class="label">验证方式</span>
         <select class="select" id="iss-method">
           <option value="http01">HTTP-01</option>
@@ -188,23 +187,13 @@ export async function render(root, ctx) {
       <div id="iss-log" class="hidden"><pre class="log-view" style="max-height:220px"></pre></div>`;
     const sel = body.querySelector('#iss-domain');
     const rootInput = body.querySelector('#iss-root');
-    const warnBox = body.querySelector('#iss-warn');
     const syncRoot = () => {
       const d = domains.find((x) => x.domain === sel.value);
       rootInput.value = d?.root || '';
     };
-    const syncWarn = () => {
-      const c = (data.certs || []).find((x) => x.domain === sel.value);
-      if (c && c.days_left > 30) {
-        warnBox.innerHTML = notice('warn', `该域名已有证书，剩余 ${c.days_left} 天。重新申请会消耗 CA 配额。`);
-      } else {
-        warnBox.innerHTML = '';
-      }
-    };
-    sel.addEventListener('change', () => { syncRoot(); syncWarn(); });
+    sel.addEventListener('change', syncRoot);
     if (presetDomain) sel.value = presetDomain;
     syncRoot();
-    syncWarn();
 
     const m = modal({
       title: '申请免费证书',
@@ -221,15 +210,30 @@ export async function render(root, ctx) {
             const webroot = rootInput.value.trim();
             body.querySelector('#iss-log').classList.remove('hidden');
             const pre = body.querySelector('#iss-log pre');
-            pre.textContent = `正在向 CA 申请 ${domain} 的证书，请稍候…\n（HTTP-01 验证需要外网可以访问 80 端口）`;
+            pre.textContent = '正在准备证书申请…';
+            let stopped = false;
+            const poll = setInterval(async () => {
+              if (stopped) return;
+              try {
+                const live = await api.sslLiveLog();
+                if (!stopped && live.log) {
+                  pre.textContent = live.log;
+                  pre.scrollTop = pre.scrollHeight;
+                }
+              } catch { /* 忽略 */ }
+            }, 800);
             try {
               const res = await api.issueSSL(domain, method, ca, webroot);
-              pre.textContent = `✅ ${res.days_left} 天后到期（${fmtDate(res.expire_at)}）${res.warning ? '\n\n⚠️ ' + res.warning : ''}\n\n${res.log || ''}`;
+              stopped = true;
+              clearInterval(poll);
+              pre.textContent = `✅ ${res.days_left} 天后到期（${fmtDate(res.expire_at)}）${res.warning ? '\n\n' + res.warning : ''}\n\n${res.log || ''}`;
               toast(`证书申请成功，有效期 ${res.days_left} 天`);
               load();
               return true;
             } catch (err) {
-              pre.textContent = `❌ ${err.message}\n\n${err.data?.log || ''}`;
+              stopped = true;
+              clearInterval(poll);
+              pre.textContent = `${err.message}\n\n${err.data?.log || ''}`;
               load();
               return false;
             }

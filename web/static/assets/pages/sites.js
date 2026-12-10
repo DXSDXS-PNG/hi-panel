@@ -488,14 +488,29 @@ export async function render(root, ctx) {
             const log = body.querySelector('#site-ssl-log');
             const msg = body.querySelector('#site-ssl-msg');
             msg.textContent = '正在申请，请保持页面打开…';
-            log.textContent = '正在执行 acme.sh 申请证书…';
+            log.textContent = '正在准备证书申请…';
+            let stopped = false;
+            const poll = setInterval(async () => {
+              if (stopped) return;
+              try {
+                const live = await api.sslLiveLog();
+                if (!stopped && live.log) {
+                  log.textContent = live.log;
+                  log.scrollTop = log.scrollHeight;
+                }
+              } catch { /* 忽略 */ }
+            }, 800);
             try {
               const res = await api.issueSSL(site.domain, 'http01', caSel, site.root_path, selected);
+              stopped = true;
+              clearInterval(poll);
               log.textContent = res.log || '申请成功';
               msg.textContent = `证书申请成功，剩余 ${res.days_left} 天`;
               toast('证书已申请并启用 HTTPS');
               setTimeout(() => { m.close(); load(); }, 800);
             } catch (err) {
+              stopped = true;
+              clearInterval(poll);
               log.textContent = `${err.message}\n\n${err.data?.log || ''}`;
               msg.textContent = '申请失败';
               toast('证书申请失败', 'error');

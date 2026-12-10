@@ -176,6 +176,23 @@ func (s *Server) handleSSLDownload(w http.ResponseWriter, r *http.Request) {
 	http.ServeContent(w, r, name, st.ModTime(), f)
 }
 
+func (s *Server) handleSSLLiveLog(w http.ResponseWriter, r *http.Request) {
+	home := s.Cfg.Acme.Home
+	if home == "" {
+		home = "/root/.acme.sh"
+	}
+	data, err := os.ReadFile(filepath.Join(home, "acme.sh.log"))
+	if err != nil {
+		ok(w, map[string]any{"log": ""})
+		return
+	}
+	lines := strings.Split(string(data), "\n")
+	if len(lines) > 200 {
+		lines = lines[len(lines)-200:]
+	}
+	ok(w, map[string]any{"log": strings.Join(lines, "\n")})
+}
+
 func (s *Server) handleSSLDelete(w http.ResponseWriter, r *http.Request) {
 	var req certAutoRenewReq
 	if err := decodeJSON(w, r, &req); err != nil {
