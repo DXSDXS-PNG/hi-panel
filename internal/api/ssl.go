@@ -26,6 +26,8 @@ type certView struct {
 	LastError string `json:"last_error,omitempty"`
 	Installed bool   `json:"installed"`
 	InUse     bool   `json:"in_use"`
+	CertPath  string `json:"cert_path,omitempty"`
+	KeyPath   string `json:"key_path,omitempty"`
 }
 
 func (s *Server) handleSSLStatus(w http.ResponseWriter, r *http.Request) {
@@ -49,6 +51,7 @@ func (s *Server) handleSSLStatus(w http.ResponseWriter, r *http.Request) {
 				IssuedAt: c.IssuedAt.Format(time.RFC3339), ExpireAt: c.ExpireAt.Format(time.RFC3339),
 				DaysLeft: days, AutoRenew: c.AutoRenew, FailCount: c.FailCount,
 				LastError: c.LastError, Installed: statErr == nil, InUse: inUse,
+				CertPath: c.CertPath, KeyPath: c.KeyPath,
 			})
 		}
 		for _, site := range st.Sites {
@@ -80,6 +83,132 @@ func certDays(st *store.State, domain string) int {
 		return -1
 	}
 	return int(time.Until(c.ExpireAt).Hours() / 24)
+}
+
+type certAutoRenewReq struct {
+	Domain  string `json:"domain"`
+	Enabled bool   `json:"enabled"`
+}
+
+func (s *Server) handleSSLAutoRenew(w http.ResponseWriter, r *http.Request) {
+	var req certAutoRenewReq
+	if err := decodeJSON(w, r, &req); err != nil {
+		failErr(w, http.StatusBadRequest, err)
+		return
+	}
+	req.Domain = strings.ToLower(strings.TrimSpace(req.Domain))
+	if err := sites.ValidateDomain(req.Domain); err != nil {
+		fail(w, http.StatusBadRequest, CodeBadRequest, err.Error())
+		return
+	}
+	cur := s.current(r)
+	err := s.Store.Update(func(st *store.State) error {
+		c := store.FindCert(st, req.Domain)
+		if c == nil {
+			return errors.New("证书不存在")
+		}
+		if req.Enabled && c.Method == "import" {
+			return errors.New("导入的证书不支持自动续签，请重新申请证书")
+		}
+		c.AutoRenew = req.Enabled
+		return nil
+	})
+	s.auditWrite(cur.user.Username, "ssl_auto_renew", req.Domain, r, err)
+	if err != nil {
+		fail(w, http.StatusBadRequest, CodeBadRequest, err.Error())
+		return
+	}
+	okMsg(w, "自动续签设置已保存", nil)
+}
+
+func (s *Server) handleSSLDownload(w http.ResponseWriter, r *http.Request) {
+	domain := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("domain")))
+	if err := sites.ValidateDomain(domain); err != nil {
+		fail(w, http.StatusBadRequest, CodeBadRequest, err.Error())
+		return
+	}
+	kind := strings.TrimSpace(r.URL.Query().Get("file"))
+	var cert *store.Cert
+	_ = s.Store.View(func(st *store.State) error {
+		cert = store.FindCert(st, domain)
+		return nil
+	})
+	if cert == nil {
+		fail(w, http.StatusNotFound, CodeNotFound, "证书不存在")
+		return
+	}
+	path := cert.CertPath
+	name := domain + "-fullchain.pem"
+	contentType := "application/x-pem-file"
+	if kind == "key" {
+		path = cert.KeyPath
+		name = domain + "-key.pem"
+	}
+	if path == "" {
+		if kind == "key" {
+			path = filepath.Join(s.SSL.CertDir(), domain, "key.pem")
+		} else {
+			path = filepath.Join(s.SSL.CertDir(), domain, "fullchain.pem")
+		}
+	}
+	base := filepath.Clean(s.SSL.CertDir()) + string(os.PathSeparator)
+	if !strings.HasPrefix(filepath.Clean(path), base) {
+		fail(w, http.StatusForbidden, CodeForbidden, "证书路径不允许下载")
+		return
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		fail(w, http.StatusNotFound, CodeNotFound, "证书文件不存在")
+		return
+	}
+	defer f.Close()
+	st, err := f.Stat()
+	if err != nil {
+		fail(w, http.StatusInternalServerError, CodeInternal, "读取证书失败")
+		return
+	}
+	w.Header().Set("Content-Disposition", `attachment; filename="`+name+`"`)
+	w.Header().Set("Content-Type", contentType)
+	http.ServeContent(w, r, name, st.ModTime(), f)
+}
+
+func (s *Server) handleSSLDelete(w http.ResponseWriter, r *http.Request) {
+	var req certAutoRenewReq
+	if err := decodeJSON(w, r, &req); err != nil {
+		failErr(w, http.StatusBadRequest, err)
+		return
+	}
+	req.Domain = strings.ToLower(strings.TrimSpace(req.Domain))
+	if err := sites.ValidateDomain(req.Domain); err != nil {
+		fail(w, http.StatusBadRequest, CodeBadRequest, err.Error())
+		return
+	}
+	cur := s.current(r)
+	err := s.Store.Update(func(st *store.State) error {
+		if site := store.FindSite(st, req.Domain); site != nil && site.SSL {
+			return errors.New("该证书正在被站点使用，请先在站点里关闭 HTTPS")
+		}
+		kept := st.Certs[:0]
+		found := false
+		for _, c := range st.Certs {
+			if c.Domain == req.Domain {
+				found = true
+				continue
+			}
+			kept = append(kept, c)
+		}
+		if !found {
+			return errors.New("证书不存在")
+		}
+		st.Certs = kept
+		return nil
+	})
+	s.auditWrite(cur.user.Username, "ssl_delete", req.Domain, r, err)
+	if err != nil {
+		fail(w, http.StatusBadRequest, CodeBadRequest, err.Error())
+		return
+	}
+	okMsg(w, "证书记录已删除（证书文件保留）", nil)
 }
 
 type issueReq struct {

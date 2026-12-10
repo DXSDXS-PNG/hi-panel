@@ -90,6 +90,7 @@ export async function render(root, ctx) {
     </table></div>`;
     box.querySelectorAll('[data-issue-domain]').forEach((b) => b.addEventListener('click', () => openIssue(b.dataset.issueDomain)));
     box.querySelectorAll('[data-renew]').forEach((b) => b.addEventListener('click', () => renew(b.dataset.renew)));
+    box.querySelectorAll('[data-cert-manage]').forEach((b) => b.addEventListener('click', () => openCertManager(b.dataset.certManage)));
     box.querySelectorAll('[data-check]').forEach((b) => b.addEventListener('click', () => checkDomain(b.dataset.check)));
   }
 
@@ -125,8 +126,14 @@ export async function render(root, ctx) {
     if (row.imported) status = badge('导入（只读）', 'gray');
     const actions = [];
     if (row.site && !row.imported) {
-      if (c) actions.push(`<button class="btn btn-ghost btn-sm" data-renew="${esc(row.domain)}">${icon('refresh', 13)} 续签</button>`);
-      else actions.push(`<button class="btn btn-primary btn-sm" data-issue-domain="${esc(row.domain)}">${icon('shield', 13)} 申请</button>`);
+      if (c) {
+        actions.push(`<button class="btn btn-ghost btn-sm" data-cert-manage="${esc(row.domain)}">${icon('settings', 13)} 管理</button>`);
+        if (c.method !== 'import') {
+          actions.push(`<button class="btn btn-ghost btn-sm" data-renew="${esc(row.domain)}">${icon('refresh', 13)} 续签</button>`);
+        }
+      } else {
+        actions.push(`<button class="btn btn-primary btn-sm" data-issue-domain="${esc(row.domain)}">${icon('shield', 13)} 申请</button>`);
+      }
       actions.push(`<button class="btn-icon" data-check="${esc(row.domain)}" title="检查域名解析">${icon('search', 15)}</button>`);
     }
     return `<tr>
@@ -231,6 +238,76 @@ export async function render(root, ctx) {
       ],
     });
     return m;
+  }
+
+  function openCertManager(domain) {
+    const c = (data.certs || []).find((x) => x.domain === domain);
+    if (!c) return;
+    const certPath = c.cert_path || `/var/lib/hello-panel/certs/${domain}/fullchain.pem`;
+    const keyPath = c.key_path || `/var/lib/hello-panel/certs/${domain}/key.pem`;
+    const imported = c.method === 'import';
+    const body = document.createElement('div');
+    body.innerHTML = `
+      <dl class="kv">
+        <dt>域名</dt><dd class="mono">${esc(domain)}</dd>
+        <dt>状态</dt><dd>${c.installed ? badge('证书文件存在', 'green') : badge('文件缺失', 'red')}${c.in_use ? ' ' + badge('HTTPS 已启用', 'blue') : ''}</dd>
+        <dt>签发机构</dt><dd>${esc(c.ca || '—')}</dd>
+        <dt>签发时间</dt><dd>${c.issued_at ? fmtDate(c.issued_at) : '—'}</dd>
+        <dt>到期时间</dt><dd>${c.expire_at ? fmtDate(c.expire_at) : '—'}（剩余 ${c.days_left} 天）</dd>
+        <dt>自动续签</dt><dd>${imported ? badge('导入证书，不支持', 'gray') : (c.auto_renew ? badge('已开启', 'green') : badge('已关闭', 'gray'))}</dd>
+        <dt>证书路径</dt><dd class="mono tiny" style="word-break:break-all">${esc(certPath)}</dd>
+        <dt>私钥路径</dt><dd class="mono tiny" style="word-break:break-all">${esc(keyPath)}</dd>
+      </dl>
+      <div class="actions" style="margin-top:16px;display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn btn-ghost btn-sm" data-cert-download="cert">${icon('download', 13)} 下载证书</button>
+        <button class="btn btn-ghost btn-sm" data-cert-download="key">${icon('download', 13)} 下载私钥</button>
+        ${!imported ? `<button class="btn btn-ghost btn-sm" data-cert-auto>${icon('refresh', 13)} ${c.auto_renew ? '关闭自动续签' : '开启自动续签'}</button>` : ''}
+        <button class="btn btn-ghost btn-sm" data-cert-reissue>${icon('shield', 13)} 重新申请</button>
+        ${!c.in_use ? `<button class="btn btn-danger btn-sm" data-cert-delete>${icon('trash', 13)} 删除记录</button>` : ''}
+      </div>`;
+    const m = modal({
+      title: `证书管理 · ${domain}`,
+      size: 'wide',
+      body,
+      footer: [{ label: '关闭', variant: 'btn-ghost' }],
+    });
+    body.querySelectorAll('[data-cert-download]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const q = new URLSearchParams({ domain, file: b.dataset.certDownload });
+        window.open('/api/ssl/download?' + q.toString(), '_blank');
+      });
+    });
+    body.querySelector('[data-cert-auto]')?.addEventListener('click', async () => {
+      try {
+        await api.autoRenewSSL(domain, !c.auto_renew);
+        toast(c.auto_renew ? '已关闭自动续签' : '已开启自动续签');
+        m.close();
+        await load();
+      } catch (err) {
+        toast(err.message, 'error');
+      }
+    });
+    body.querySelector('[data-cert-reissue]')?.addEventListener('click', () => {
+      m.close();
+      openIssue(domain);
+    });
+    body.querySelector('[data-cert-delete]')?.addEventListener('click', async () => {
+      const ok = await confirmDialog({
+        title: '删除证书记录',
+        message: `确认删除 ${domain} 的证书记录？证书文件会保留。`,
+        confirmText: '删除',
+        danger: true,
+      });
+      if (!ok) return;
+      try {
+        await api.deleteSSL(domain);
+        toast('证书记录已删除');
+        m.close();
+        await load();
+      } catch (err) {
+        toast(err.message, 'error');
+      }
+    });
   }
 
   async function renew(domain) {

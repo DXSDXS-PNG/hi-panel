@@ -116,6 +116,8 @@ export const api = {
   issueSSL: (domain, method, ca, webroot) =>
     request('/api/ssl/issue', { method: 'POST', body: { domain, method, ca, webroot } }),
   renewSSL: (domain, force = false) => request('/api/ssl/renew', { method: 'POST', body: { domain, force } }),
+  autoRenewSSL: (domain, enabled) => request('/api/ssl/auto-renew', { method: 'POST', body: { domain, enabled } }),
+  deleteSSL: (domain) => request('/api/ssl/delete', { method: 'POST', body: { domain } }),
   installAcme: (email) => request('/api/ssl/install-acme', { method: 'POST', body: { email } }),
   checkDomain: (domain) => request(`/api/ssl/check-domain?domain=${encodeURIComponent(domain)}`),
 

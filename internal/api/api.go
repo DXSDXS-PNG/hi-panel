@@ -165,6 +165,9 @@ func (s *Server) routes() *http.ServeMux {
 	mux.Handle("GET /api/ssl", s.authed(s.handleSSLStatus))
 	mux.Handle("POST /api/ssl/issue", s.authed(s.handleSSLIssue))
 	mux.Handle("POST /api/ssl/renew", s.authed(s.handleSSLRenew))
+	mux.Handle("POST /api/ssl/auto-renew", s.authed(s.handleSSLAutoRenew))
+	mux.Handle("GET /api/ssl/download", s.authed(s.handleSSLDownload))
+	mux.Handle("POST /api/ssl/delete", s.authed(s.handleSSLDelete))
 	mux.Handle("POST /api/ssl/install-acme", s.authed(s.handleInstallAcme))
 	mux.Handle("GET /api/ssl/check-domain", s.authed(s.handleCheckDomain))
 
