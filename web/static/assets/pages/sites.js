@@ -213,6 +213,11 @@ export async function render(root, ctx) {
             ${templates.map((t) => `<option value="${esc(t.key)}" title="${esc(t.desc)}">${esc(t.label)}</option>`).join('')}
           </select>
         </label>
+        <label class="field span-2" id="f-rewrite-wrap"><span class="label">规则内容（可编辑）
+          <button class="btn btn-ghost btn-sm" type="button" id="f-rewrite-reset">恢复模板</button></span>
+          <textarea class="textarea mono" id="f-rewrite" style="min-height:130px" spellcheck="false" placeholder="try_files $uri $uri/ /index.php?$args;"></textarea>
+          <span class="hint">这里的规则会插入 <code>location / { ... }</code>。切换模板会重新填充，也可以直接改成自己的规则。</span>
+        </label>
         <label class="field" id="f-proxy-wrap" style="display:none"><span class="label">转发地址</span>
           <input class="input mono" id="f-proxy" placeholder="http://127.0.0.1:3000" value="${esc(site?.proxy_to || '')}" />
           <span class="hint">网站收到的请求会转发给这个本地服务</span>
@@ -232,7 +237,19 @@ export async function render(root, ctx) {
       </div>
       ${isEdit && site.ssl ? noticeHtml('info', '该站点已启用 HTTPS。证书由「SSL 证书」页面管理，续签后会自动重载 Nginx。') : ''}`;
     body.querySelector('#f-type').value = site?.type || 'static';
-    body.querySelector('#f-template').value = site?.template || 'default';
+    const templateSel = body.querySelector('#f-template');
+    const rewriteInput = body.querySelector('#f-rewrite');
+    const rewriteWrap = body.querySelector('#f-rewrite-wrap');
+    const templateByKey = new Map(templates.map((t) => [t.key, t]));
+    templateSel.value = site?.template || 'default';
+    const initialTpl = templateByKey.get(templateSel.value);
+    rewriteInput.value = site?.rewrite || initialTpl?.content || '';
+    const fillTemplate = () => {
+      const t = templateByKey.get(templateSel.value);
+      rewriteInput.value = t?.content || '';
+    };
+    templateSel.addEventListener('change', fillTemplate);
+    body.querySelector('#f-rewrite-reset').addEventListener('click', fillTemplate);
 
     const typeSel = body.querySelector('#f-type');
     const proxyWrap = body.querySelector('#f-proxy-wrap');
@@ -241,7 +258,7 @@ export async function render(root, ctx) {
       const t = typeSel.value;
       proxyWrap.style.display = t === 'proxy' ? '' : 'none';
       phpWrap.style.display = t === 'php' ? '' : 'none';
-      body.querySelector('#f-template').closest('.field').style.display = t === 'proxy' ? 'none' : '';
+      rewriteWrap.style.display = t === 'proxy' ? 'none' : '';
     };
     typeSel.addEventListener('change', syncType);
     syncType();
@@ -278,7 +295,8 @@ export async function render(root, ctx) {
               type: typeSel.value,
               proxy_to: body.querySelector('#f-proxy').value.trim(),
               php_version: body.querySelector('#f-php')?.value || '',
-              template: body.querySelector('#f-template').value,
+              template: templateSel.value,
+              rewrite: typeSel.value === 'proxy' ? '' : rewriteInput.value.trim(),
               custom: body.querySelector('#f-custom').value,
               remark: body.querySelector('#f-remark').value.trim(),
             };

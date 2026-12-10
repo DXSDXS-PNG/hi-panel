@@ -29,7 +29,8 @@ type Params struct {
 	Type       string // static | php | proxy
 	ProxyTo    string
 	PHPVersion string
-	Template   string // default | wordpress | thinkphp | laravel
+	Template   string // default | wordpress | thinkphp | laravel | custom ...
+	Rewrite    string // location / 内的伪静态规则；为空时用模板内容
 	SSL        bool
 	CertPath   string
 	KeyPath    string
@@ -263,6 +264,15 @@ func (m *Manager) Validate(p Params) error {
 	if strings.ContainsAny(p.Custom, "\x00") {
 		return errors.New("自定义配置包含非法字符")
 	}
+	if strings.ContainsAny(p.Rewrite, "\x00") {
+		return errors.New("伪静态规则包含非法字符")
+	}
+	if len(p.Rewrite) > 64<<10 {
+		return errors.New("伪静态规则过长")
+	}
+	if p.Template == "custom" && strings.TrimSpace(p.Rewrite) == "" {
+		return errors.New("选择「自定义」时请填写伪静态规则")
+	}
 	return nil
 }
 
@@ -319,8 +329,12 @@ func (m *Manager) Render(p Params) string {
 		b.WriteString("        proxy_read_timeout 300s;\n")
 		b.WriteString("    }\n")
 	} else {
+		content := templateMap()[p.Template].Content
+		if strings.TrimSpace(p.Rewrite) != "" {
+			content = p.Rewrite
+		}
 		b.WriteString("    location / {\n")
-		b.WriteString(indent(templateMap()[p.Template].Content, "        "))
+		b.WriteString(indent(content, "        "))
 		b.WriteString("    }\n")
 		if p.Template == "default" {
 			b.WriteString("\n    location ~ /\\.ht {\n        deny all;\n    }\n")
@@ -414,9 +428,17 @@ func templateMap() map[string]Template {
 			Key: "default", Label: "普通静态站点", Desc: "适合纯 HTML / Vue / React 打包后的静态文件",
 			Content: "try_files $uri $uri/ =404;",
 		},
+		"spa": {
+			Key: "spa", Label: "单页应用（Vue / React）", Desc: "所有前端路由回退到 index.html",
+			Content: "try_files $uri $uri/ /index.html;",
+		},
 		"wordpress": {
 			Key: "wordpress", Label: "WordPress", Desc: "经典 WordPress 伪静态规则",
 			Content: "try_files $uri $uri/ /index.php?$args;",
+		},
+		"wp2": {
+			Key: "wp2", Label: "WordPress（无参数模式）", Desc: "部分 WordPress 主题/插件兼容写法",
+			Content: "if (!-e $request_filename) {\n    rewrite ^ /index.php last;\n}",
 		},
 		"thinkphp": {
 			Key: "thinkphp", Label: "ThinkPHP", Desc: "ThinkPHP 3/5/6 兼容写法",
@@ -426,12 +448,85 @@ func templateMap() map[string]Template {
 			Key: "laravel", Label: "Laravel / Lumen", Desc: "Laravel 官方推荐规则",
 			Content: "try_files $uri $uri/ /index.php?$query_string;",
 		},
+		"typecho": {
+			Key: "typecho", Label: "Typecho", Desc: "Typecho 地址重写",
+			Content: "if (!-e $request_filename) {\n    rewrite ^(.*)$ /index.php$1 last;\n}",
+		},
+		"zblog": {
+			Key: "zblog", Label: "Z-Blog", Desc: "Z-Blog PHP 伪静态",
+			Content: "if (!-e $request_filename) {\n    rewrite ^(.*)$ /index.php/$1 last;\n}",
+		},
+		"emlog": {
+			Key: "emlog", Label: "Emlog", Desc: "Emlog 地址重写",
+			Content: "if (!-e $request_filename) {\n    rewrite ^(.*)$ /index.php/$1 last;\n}",
+		},
+		"drupal": {
+			Key: "drupal", Label: "Drupal", Desc: "Drupal 7/8/9/10 兼容",
+			Content: "try_files $uri $uri/ /index.php?$query_string;",
+		},
+		"discuz": {
+			Key: "discuz", Label: "Discuz!", Desc: "Discuz! 论坛常见伪静态",
+			Content: "if (!-e $request_filename) {\n    rewrite ^([^\\.]*)/topic-(.+)\\.html$ $1/portal.php?mod=topic&topic=$2 last;\n    rewrite ^([^\\.]*)/article-([0-9]+)-([0-9]+)\\.html$ $1/portal.php?mod=view&aid=$2&page=$3 last;\n    rewrite ^([^\\.]*)/forum-(\\w+)-([0-9]+)\\.html$ $1/forum.php?mod=forumdisplay&fid=$2&page=$3 last;\n    rewrite ^([^\\.]*)/thread-([0-9]+)-([0-9]+)-([0-9]+)\\.html$ $1/forum.php?mod=viewthread&tid=$2&extra=page%3D$4&page=$3 last;\n    rewrite ^([^\\.]*)/space-(username|uid)-(.+)\\.html$ $1/home.php?mod=space&$2=$3 last;\n    rewrite ^([^\\.]*)/([a-z]+)\\.html$ $1/$2.php last;\n}",
+		},
+		"discuzx": {
+			Key: "discuzx", Label: "Discuz! X", Desc: "Discuz! X 系列论坛常见伪静态",
+			Content: "if (!-e $request_filename) {\n    rewrite ^([^\\.]*)/topic-(.+)\\.html$ $1/portal.php?mod=topic&topic=$2 last;\n    rewrite ^([^\\.]*)/article-([0-9]+)-([0-9]+)\\.html$ $1/portal.php?mod=view&aid=$2&page=$3 last;\n    rewrite ^([^\\.]*)/forum-(\\w+)-([0-9]+)\\.html$ $1/forum.php?mod=forumdisplay&fid=$2&page=$3 last;\n    rewrite ^([^\\.]*)/thread-([0-9]+)-([0-9]+)-([0-9]+)\\.html$ $1/forum.php?mod=viewthread&tid=$2&extra=page%3D$4&page=$3 last;\n    rewrite ^([^\\.]*)/space-(username|uid)-(.+)\\.html$ $1/home.php?mod=space&$2=$3 last;\n    rewrite ^([^\\.]*)/([a-z]+)\\.html$ $1/$2.php last;\n}",
+		},
+		"dedecms": {
+			Key: "dedecms", Label: "DedeCMS（织梦）", Desc: "DedeCMS 列表/内容页伪静态",
+			Content: "if (!-e $request_filename) {\n    rewrite ^/plus/list-([0-9]+)\\.html$ /plus/list.php?tid=$1 last;\n    rewrite ^/plus/list-([0-9]+)-([0-9]+)-([0-9]+)\\.html$ /plus/list.php?tid=$1&totalresult=$2&PageNo=$3 last;\n    rewrite ^/plus/view-([0-9]+)-([0-9]+)\\.html$ /plus/view.php?arcID=$1&pageno=$2 last;\n    rewrite ^/plus/view-([0-9]+)\\.html$ /plus/view.php?aid=$1 last;\n}",
+		},
+		"phpcms": {
+			Key: "phpcms", Label: "PHPCMS", Desc: "PHPCMS v9 常见伪静态",
+			Content: "if (!-e $request_filename) {\n    rewrite ^/content-([0-9]+)-([0-9]+)-([0-9]+)\\.html$ /index.php?m=content&c=index&a=show&catid=$2&id=$1&page=$3 last;\n    rewrite ^/show-([0-9]+)-([0-9]+)-([0-9]+)\\.html$ /index.php?m=content&c=index&a=show&catid=$2&id=$1&page=$3 last;\n    rewrite ^/list-([0-9]+)-([0-9]+)\\.html$ /index.php?m=content&c=index&a=lists&catid=$1&page=$2 last;\n}",
+		},
+		"ecshop": {
+			Key: "ecshop", Label: "ECShop", Desc: "ECShop 商品/分类/文章页伪静态",
+			Content: "if (!-e $request_filename) {\n    rewrite ^/category-([0-9]+)-([0-9]+)\\.html$ /category.php?id=$1&page=$2 last;\n    rewrite ^/goods-([0-9]+)\\.html$ /goods.php?id=$1 last;\n    rewrite ^/article-([0-9]+)\\.html$ /article.php?id=$1 last;\n}",
+		},
+		"pbootcms": {
+			Key: "pbootcms", Label: "PbootCMS", Desc: "PbootCMS 官方推荐写法",
+			Content: "if (!-e $request_filename) {\n    rewrite ^/(.*)$ /index.php?/$1 last;\n}",
+		},
+		"niushop": {
+			Key: "niushop", Label: "Niushop", Desc: "Niushop 商城伪静态",
+			Content: "if (!-e $request_filename) {\n    rewrite ^(.*)$ /index.php?s=/$1 last;\n}",
+		},
+		"maccms": {
+			Key: "maccms", Label: "苹果CMS（MacCMS）", Desc: "MacCMS v10 通用入口重写",
+			Content: "if (!-e $request_filename) {\n    rewrite ^(.*)$ /index.php/$1 last;\n}",
+		},
+		"seacms": {
+			Key: "seacms", Label: "海洋CMS（SeaCMS）", Desc: "SeaCMS 通用入口重写",
+			Content: "if (!-e $request_filename) {\n    rewrite ^(.*)$ /index.php/$1 last;\n}",
+		},
+		"sablog": {
+			Key: "sablog", Label: "Sablog", Desc: "Sablog 博客通用入口重写",
+			Content: "if (!-e $request_filename) {\n    rewrite ^(.*)$ /index.php/$1 last;\n}",
+		},
+		"dbshop": {
+			Key: "dbshop", Label: "DBShop", Desc: "DBShop 商城通用入口重写",
+			Content: "if (!-e $request_filename) {\n    rewrite ^(.*)$ /index.php/$1 last;\n}",
+		},
+		"edusoho": {
+			Key: "edusoho", Label: "EduSoho", Desc: "EduSoho 网校系统伪静态",
+			Content: "if (!-e $request_filename) {\n    rewrite ^(.*)$ /app.php/$1 last;\n}",
+		},
+		"custom": {
+			Key: "custom", Label: "自定义（在下方编辑）", Desc: "自己编写 location / 内的 Nginx 规则",
+			Content: "",
+		},
 	}
 }
 
 // Templates 返回全部伪静态模板。
 func Templates() []Template {
-	keys := []string{"default", "wordpress", "thinkphp", "laravel"}
+	keys := []string{
+		"default", "spa", "wordpress", "wp2", "thinkphp", "laravel",
+		"typecho", "zblog", "emlog", "drupal", "discuz", "discuzx",
+		"dedecms", "phpcms", "ecshop", "pbootcms", "niushop", "maccms",
+		"seacms", "sablog", "dbshop", "edusoho", "custom",
+	}
 	m := templateMap()
 	out := make([]Template, 0, len(keys))
 	for _, k := range keys {

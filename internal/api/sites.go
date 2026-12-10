@@ -19,6 +19,7 @@ type siteView struct {
 	ProxyTo      string `json:"proxy_to,omitempty"`
 	PHPVersion   string `json:"php_version,omitempty"`
 	Template     string `json:"template,omitempty"`
+	Rewrite      string `json:"rewrite,omitempty"`
 	Custom       string `json:"custom,omitempty"`
 	Remark       string `json:"remark,omitempty"`
 	SSL          bool   `json:"ssl"`
@@ -36,7 +37,7 @@ func (s *Server) siteViews(st *store.State) []siteView {
 		v := siteView{
 			Domain: site.Domain, RootPath: site.RootPath, Type: site.Type,
 			ProxyTo: site.ProxyTo, PHPVersion: site.PHPVersion, Template: site.Template,
-			Custom: site.Custom, Remark: site.Remark, SSL: site.SSL, Enabled: site.Enabled,
+			Rewrite: site.Rewrite, Custom: site.Custom, Remark: site.Remark, SSL: site.SSL, Enabled: site.Enabled,
 			ConfPath: s.Sites.ConfPath(site.Domain), CreatedAt: site.CreatedAt.Format(time.RFC3339),
 			CertDays: -1,
 		}
@@ -74,6 +75,7 @@ type siteReq struct {
 	ProxyTo    string `json:"proxy_to"`
 	PHPVersion string `json:"php_version"`
 	Template   string `json:"template"`
+	Rewrite    string `json:"rewrite"`
 	Custom     string `json:"custom"`
 	Remark     string `json:"remark"`
 	SSL        bool   `json:"ssl"`
@@ -83,7 +85,7 @@ func (req siteReq) params(ssl bool, certPath, keyPath string) sites.Params {
 	return sites.Params{
 		Domain: req.Domain, RootPath: req.RootPath, Type: req.Type,
 		ProxyTo: req.ProxyTo, PHPVersion: req.PHPVersion, Template: req.Template,
-		Custom: req.Custom, Remark: req.Remark, SSL: ssl,
+		Rewrite: req.Rewrite, Custom: req.Custom, Remark: req.Remark, SSL: ssl,
 		CertPath: certPath, KeyPath: keyPath,
 	}
 }
@@ -137,7 +139,7 @@ func (s *Server) handleSiteCreate(w http.ResponseWriter, r *http.Request) {
 	site := store.Site{
 		ID: randID(), Domain: req.Domain, RootPath: req.RootPath, ConfPath: confPath,
 		Type: req.Type, ProxyTo: req.ProxyTo, PHPVersion: req.PHPVersion,
-		Template: req.Template, Custom: req.Custom, Remark: req.Remark,
+		Template: req.Template, Rewrite: req.Rewrite, Custom: req.Custom, Remark: req.Remark,
 		SSL: false, Enabled: true, CreatedAt: time.Now(),
 	}
 	_ = s.Store.Update(func(st *store.State) error {
@@ -211,6 +213,7 @@ func (s *Server) handleSiteUpdate(w http.ResponseWriter, r *http.Request) {
 			v.ProxyTo = req.ProxyTo
 			v.PHPVersion = req.PHPVersion
 			v.Template = req.Template
+			v.Rewrite = req.Rewrite
 			v.Custom = req.Custom
 			v.Remark = req.Remark
 			v.SSL = sslOn

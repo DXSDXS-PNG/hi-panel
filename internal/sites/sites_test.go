@@ -116,13 +116,45 @@ func TestRenderSSL(t *testing.T) {
 
 func TestTemplates(t *testing.T) {
 	ts := Templates()
-	if len(ts) != 4 {
-		t.Fatalf("expected 4 templates, got %d", len(ts))
+	if len(ts) < 20 {
+		t.Fatalf("expected at least 20 templates, got %d", len(ts))
 	}
 	for _, tpl := range ts {
-		if tpl.Key == "" || tpl.Label == "" || tpl.Content == "" {
+		if tpl.Key == "" || tpl.Label == "" {
 			t.Errorf("incomplete template: %+v", tpl)
 		}
+		if tpl.Key != "custom" && tpl.Content == "" {
+			t.Errorf("template %s has no content", tpl.Key)
+		}
+	}
+}
+
+func TestRenderCustomRewrite(t *testing.T) {
+	m := testManager(t)
+	p := Params{
+		Domain: "example.com", RootPath: "/www/wwwroot/example.com",
+		Type: "static", Template: "custom",
+		Rewrite: "rewrite ^/old/(.*)$ /new/$1 last;",
+	}
+	out := strings.ReplaceAll(m.Render(p), "\\", "/")
+	if !strings.Contains(out, "rewrite ^/old/(.*)$ /new/$1 last;") {
+		t.Fatalf("custom rewrite missing:\n%s", out)
+	}
+}
+
+func TestValidateCustomRewriteRequired(t *testing.T) {
+	m := testManager(t)
+	root := filepath.Join(t.TempDir(), "www", "example.com")
+	if err := os.MkdirAll(root, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	p := Params{Domain: "example.com", RootPath: root, Type: "static", Template: "custom"}
+	if err := m.Validate(p); err == nil {
+		t.Fatal("empty custom rewrite must be rejected")
+	}
+	p.Rewrite = "try_files $uri $uri/ /index.php?$args;"
+	if err := m.Validate(p); err != nil {
+		t.Fatalf("valid custom rewrite rejected: %v", err)
 	}
 }
 

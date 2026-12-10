@@ -54,7 +54,8 @@ type Site struct {
 	Type       string    `json:"type"` // static | php | proxy
 	ProxyTo    string    `json:"proxy_to,omitempty"`
 	PHPVersion string    `json:"php_version,omitempty"`
-	Template   string    `json:"template,omitempty"` // wordpress | thinkphp | laravel
+	Template   string    `json:"template,omitempty"` // wordpress | thinkphp | laravel | custom ...
+	Rewrite    string    `json:"rewrite,omitempty"`  // location / 内的伪静态规则（覆盖模板）
 	Custom     string    `json:"custom,omitempty"`   // 用户自定义 Nginx 指令
 	SSL        bool      `json:"ssl"`
 	Enabled    bool      `json:"enabled"`
