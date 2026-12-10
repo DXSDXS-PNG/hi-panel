@@ -179,15 +179,10 @@ func (m *Manager) StartDBInstall(opts DBInstallOptions) (*Job, error) {
 	}
 	container := dbContainerName(opts.Type, opts.Version, opts.Port)
 	m.mu.Lock()
-	if m.running {
-		m.mu.Unlock()
-		return nil, fmt.Errorf("已有安装任务正在进行，请等待完成")
-	}
 	if !svc.Run(context.Background(), 3*time.Second, "docker", "inspect", container).Failed() {
 		m.mu.Unlock()
 		return nil, fmt.Errorf("容器 %s 已存在，请换一个端口", container)
 	}
-	m.running = true
 	job := &Job{
 		ID: newID(), AppID: "db-" + opts.Type + "-" + opts.Version,
 		Status: "running", Progress: 5, StartedAt: time.Now(),
@@ -203,7 +198,6 @@ func (m *Manager) StartDBInstall(opts DBInstallOptions) (*Job, error) {
 func (m *Manager) runDBInstall(job *Job, container string, img DBImage, opts DBInstallOptions) {
 	defer func() {
 		m.mu.Lock()
-		m.running = false
 		job.FinishedAt = time.Now()
 		m.mu.Unlock()
 	}()

@@ -183,15 +183,10 @@ func (m *Manager) StartPHPInstall(opts PHPInstallOptions) (*Job, error) {
 
 	container := fmt.Sprintf("hello-panel-php-%s-%d", strings.ReplaceAll(opts.Version, ".", ""), opts.Port)
 	m.mu.Lock()
-	if m.running {
-		m.mu.Unlock()
-		return nil, fmt.Errorf("已有安装任务正在进行，请等待完成")
-	}
 	if !svc.Run(context.Background(), 3*time.Second, "docker", "inspect", container).Failed() {
 		m.mu.Unlock()
 		return nil, fmt.Errorf("容器 %s 已存在，请换一个端口", container)
 	}
-	m.running = true
 	job := &Job{
 		ID: newID(), AppID: "php-" + opts.Version, Status: "running", Progress: 5,
 		StartedAt: time.Now(), Log: "正在准备 PHP " + opts.Version + " Docker 运行时…\n",
@@ -207,7 +202,6 @@ func (m *Manager) StartPHPInstall(opts PHPInstallOptions) (*Job, error) {
 func (m *Manager) runPHPInstall(job *Job, container string, opts PHPInstallOptions, exts []string) {
 	defer func() {
 		m.mu.Lock()
-		m.running = false
 		job.FinishedAt = time.Now()
 		m.mu.Unlock()
 	}()

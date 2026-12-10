@@ -76,10 +76,6 @@ function renderNotice() {
   if (phpData && !phpData.docker?.available) {
     parts.push(notice('warn', esc(phpData.docker?.message || 'Docker 不可用')));
   }
-  const running = (data.jobs || []).find((j) => j.status === 'running');
-  if (running) {
-    parts.push(notice('warn', `有安装任务正在进行（${esc(running.app_id)}）。`));
-  }
   box.innerHTML = parts.join('');
 }
 

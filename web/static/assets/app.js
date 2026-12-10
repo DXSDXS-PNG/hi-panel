@@ -374,7 +374,7 @@ function renderShell() {
   if (!location.hash) {
     history.replaceState(null, '', '#/overview');
   }
-  document.getElementById('brand-progress')?.addEventListener('click', () => navigate('appstore'));
+  document.getElementById('brand-progress')?.addEventListener('click', () => openTaskProgress());
   startTaskPolling();
   route();
   checkSSLBanner();
@@ -404,17 +404,79 @@ function renderBrandProgress(jobs) {
   const ring = document.getElementById('brand-progress-ring');
   const text = document.getElementById('brand-progress-text');
   if (!el || !ring || !text) return;
-  const job = jobs[0];
-  if (!job) {
+  if (!jobs.length) {
     el.hidden = true;
     return;
   }
-  const p = Math.max(0, Math.min(100, Number(job.progress) || 0));
+  const total = jobs.reduce((sum, job) => sum + Math.max(0, Math.min(100, Number(job.progress) || 0)), 0);
+  const p = Math.round(total / jobs.length);
   const circumference = 94.25;
   ring.style.strokeDashoffset = String(circumference * (1 - p / 100));
   text.textContent = `${p}%`;
-  el.title = `${job.app_id} ${p}%`;
+  el.title = jobs.length > 1 ? `${jobs.length} 个任务进行中` : `${jobs[0].app_id} ${p}%`;
   el.hidden = false;
+}
+
+async function openTaskProgress() {
+  const body = document.createElement('div');
+  body.innerHTML = '<div id="task-progress-list"></div>';
+  const known = new Map();
+  let timer = null;
+  const m = modal({
+    title: '任务进度',
+    size: 'wide',
+    body,
+    footer: [{ label: '关闭', variant: 'btn-ghost' }],
+    onClose: () => { if (timer) clearInterval(timer); },
+  });
+  const box = body.querySelector('#task-progress-list');
+  const render = () => {
+    const jobs = [...known.values()];
+    if (!jobs.length) {
+      box.innerHTML = '<div class="empty" style="padding:26px"><div class="ico">' + icon('box', 24) + '</div><h4>没有正在进行的任务</h4></div>';
+      return;
+    }
+    box.innerHTML = jobs.map((job) => {
+      const p = Math.max(0, Math.min(100, Number(job.progress) || 0));
+      const status = job.status === 'running'
+        ? '<span class="badge badge-blue">进行中</span>'
+        : job.status === 'success'
+          ? '<span class="badge badge-green">已完成</span>'
+          : '<span class="badge badge-red">失败</span>';
+      return `<div style="border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:10px">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+          <strong style="flex:1">${esc(job.app_id)}</strong>${status}<span class="mono tiny">${p}%</span>
+        </div>
+        <div class="meter" style="margin:8px 0 10px"><span style="width:${p}%"></span></div>
+        <pre class="log-view" style="max-height:180px;margin:0">${esc(job.log || '')}</pre>
+      </div>`;
+    }).join('');
+    box.querySelectorAll('.log-view').forEach((pre) => { pre.scrollTop = pre.scrollHeight; });
+  };
+  const refresh = async () => {
+    try {
+      const active = await api.activeTasks();
+      const ids = new Set((active.jobs || []).map((j) => j.id));
+      for (const id of [...known.keys()]) {
+        if (!ids.has(id) && known.get(id)?.status === 'running') {
+          const job = await api.appJob(id);
+          if (job) known.set(id, job);
+        }
+      }
+      for (const j of active.jobs || []) {
+        const job = await api.appJob(j.id);
+        if (job) known.set(j.id, job);
+      }
+      render();
+      const running = [...known.values()].some((j) => j.status === 'running');
+      if (!running && timer) {
+        clearInterval(timer);
+        timer = null;
+      }
+    } catch { /* 忽略轮询失败 */ }
+  };
+  await refresh();
+  timer = setInterval(refresh, 1500);
 }
 
 function navigate(key) {
