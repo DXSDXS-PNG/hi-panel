@@ -51,14 +51,12 @@ export async function render(root, ctx) {
           <span class="muted tiny" id="files-count">—</span>
           <span class="right mono tiny muted" id="files-path"></span>
         </div>
-        <div class="dropzone" id="dropzone" style="margin:0 18px 16px">${icon('upload-cloud', 16)}</div>
       </div>
     </div>`;
 
   const tableBox = document.getElementById('files-table');
   const alertBox = document.getElementById('files-alert');
   const input = document.getElementById('file-input');
-  const dropzone = document.getElementById('dropzone');
 
   document.getElementById('btn-upload').addEventListener('click', () => input.click());
   document.getElementById('btn-new-dir').addEventListener('click', newDir);
@@ -79,15 +77,12 @@ export async function render(root, ctx) {
   const filesCard = document.getElementById('files-card');
   ['dragenter', 'dragover'].forEach((ev) => filesCard.addEventListener(ev, (e) => {
     e.preventDefault();
-    dropzone.classList.add('drag');
   }));
   filesCard.addEventListener('dragleave', (e) => {
     e.preventDefault();
-    if (!filesCard.contains(e.relatedTarget)) dropzone.classList.remove('drag');
   });
   filesCard.addEventListener('drop', (e) => {
     e.preventDefault();
-    dropzone.classList.remove('drag');
     confirmUpload([...e.dataTransfer.files]);
   });
 
