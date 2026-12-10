@@ -76,6 +76,17 @@ func TestRenderStatic(t *testing.T) {
 	}
 }
 
+func TestRenderMultiDomain(t *testing.T) {
+	m := testManager(t)
+	out := m.Render(Params{
+		Domain: "example.com", Domains: []string{"example.com", "www.example.com", "example.cn"},
+		RootPath: "/www/wwwroot/example.com", Type: "static", Template: "default",
+	})
+	if !strings.Contains(out, "server_name example.com www.example.com example.cn;") {
+		t.Fatalf("multi-domain server_name missing:\n%s", out)
+	}
+}
+
 func TestRenderPHPAndProxy(t *testing.T) {
 	m := testManager(t)
 	php := m.Render(Params{

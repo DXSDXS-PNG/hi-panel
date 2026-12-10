@@ -108,6 +108,7 @@ export async function render(root, ctx) {
         <div class="grow">
           <h4>${esc(site.domain)}</h4>
           <div class="path">${esc(site.root_path)}</div>
+          ${site.domains?.length > 1 ? `<div class="tiny muted">${esc(site.domains.slice(1).join(', '))}</div>` : ''}
         </div>
         <a class="btn-icon" href="${site.ssl ? 'https' : 'http'}://${esc(site.domain)}" target="_blank" rel="noreferrer" title="打开网站">${icon('external', 16)}</a>
       </div>
@@ -198,6 +199,9 @@ export async function render(root, ctx) {
         <label class="field span-2"><span class="label">域名</span>
           <input class="input" id="f-domain" placeholder="example.com" value="${esc(site?.domain || '')}" ${isEdit ? 'disabled' : ''} />
         </label>
+        <label class="field span-2"><span class="label">附加域名（可选，用逗号或换行分隔）</span>
+          <input class="input" id="f-aliases" placeholder="www.example.com, example.cn" value="${esc((site?.domains || []).filter((d) => d !== site?.domain).join(', '))}" />
+        </label>
         <label class="field span-2"><span class="label">网站目录</span>
           <input class="input mono" id="f-root" placeholder="${esc((data?.web_root || '/www/wwwroot') + '/example.com')}" value="${esc(site?.root_path || '')}" />
         </label>
@@ -232,6 +236,17 @@ export async function render(root, ctx) {
           <textarea class="textarea mono" id="f-custom" style="min-height:110px" spellcheck="false" placeholder="location /api/ { proxy_pass http://127.0.0.1:8080; }">${esc(site?.custom || '')}</textarea>
         </label>
       </div>
+      ${isEdit ? `<div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--line)">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <strong>HTTPS 证书</strong>
+          ${site.ssl ? badge('已启用', 'green') : badge('未启用', 'gray')}
+          ${site.cert_days >= 0 ? `<span class="tiny muted">剩余 ${site.cert_days} 天</span>` : ''}
+        </div>
+        <div class="actions" style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn btn-ghost btn-sm" type="button" id="f-cert-apply">${icon('shield', 13)} 申请证书</button>
+          <button class="btn btn-ghost btn-sm" type="button" id="f-cert-manual">${icon('key', 13)} 手动填写证书</button>
+        </div>
+      </div>` : ''}
     </div>`;
     body.querySelector('#f-type').value = site?.type || 'static';
     const phpSel = body.querySelector('#f-php');
@@ -299,6 +314,10 @@ export async function render(root, ctx) {
           onClick: async (close) => {
             const payload = {
               domain: domainInput.value.trim().toLowerCase(),
+              domains: [
+                domainInput.value.trim().toLowerCase(),
+                ...body.querySelector('#f-aliases').value.split(/[\s,，]+/).map((d) => d.trim().toLowerCase()).filter(Boolean),
+              ],
               root_path: rootInput.value.trim(),
               type: typeSel.value,
               proxy_to: body.querySelector('#f-proxy').value.trim(),
@@ -318,11 +337,127 @@ export async function render(root, ctx) {
               toast('请填写网站目录', 'warn');
               return false;
             }
-            if (isEdit) await api.updateSite(payload);
-            else await api.createSite(payload);
-            toast(isEdit ? '站点配置已更新' : '网站创建成功');
+            if (isEdit) {
+              const res = await api.updateSite(payload);
+              toast(res?.message || '站点配置已更新');
+            } else {
+              await api.createSite(payload);
+              toast('网站创建成功');
+            }
             close();
             load();
+            return false;
+          },
+        },
+      ],
+    });
+    body.querySelector('#f-cert-apply')?.addEventListener('click', () => { m.close(); openSiteSSLModal(site); });
+    body.querySelector('#f-cert-manual')?.addEventListener('click', () => { m.close(); openManualCertModal(site); });
+  }
+
+  async function openSiteSSLModal(site) {
+    const domains = site.domains?.length ? site.domains : [site.domain];
+    let ca = '';
+    let caOptions = [];
+    try {
+      const sslData = await api.ssl();
+      ca = sslData.ca || 'letsencrypt';
+      caOptions = sslData.ca_options || [];
+    } catch { /* 使用默认 CA */ }
+    const body = document.createElement('div');
+    body.style.display = 'grid';
+    body.style.gap = '12px';
+    body.innerHTML = `
+      <div id="site-ssl-msg" class="tiny muted"></div>
+      <div class="field"><span class="label">申请域名</span>
+        <div style="display:grid;gap:6px">${domains.map((d) => `<label class="checkbox"><input type="checkbox" value="${esc(d)}" checked /> ${esc(d)}</label>`).join('')}</div>
+      </div>
+      <label class="field"><span class="label">证书机构</span>
+        <select class="select" id="site-ssl-ca">
+          ${(caOptions.length ? caOptions : [{ value: 'letsencrypt', label: 'Let\'s Encrypt' }]).map((o) => `<option value="${esc(o.value || o.key || o)}" ${((o.value || o.key || o) === ca) ? 'selected' : ''}>${esc(o.label || o.value || o)}</option>`).join('')}
+        </select>
+      </label>
+      <pre class="log-view" id="site-ssl-log" style="max-height:260px;margin:0">等待开始…</pre>`;
+    const m = modal({
+      title: `申请证书 · ${site.domain}`,
+      size: 'wide',
+      body,
+      footer: [
+        { label: '取消', variant: 'btn-ghost' },
+        {
+          label: '开始申请', variant: 'btn-primary', icon: 'shield',
+          onClick: async () => {
+            const selected = [...body.querySelectorAll('input[type=checkbox]:checked')].map((x) => x.value);
+            if (selected.length !== domains.length) {
+              toast('启用 HTTPS 的证书必须覆盖站点的全部域名', 'warn');
+              return false;
+            }
+            const caSel = body.querySelector('#site-ssl-ca').value;
+            const log = body.querySelector('#site-ssl-log');
+            const msg = body.querySelector('#site-ssl-msg');
+            msg.textContent = '正在申请，请保持页面打开…';
+            log.textContent = '正在执行 acme.sh 申请证书…';
+            try {
+              const res = await api.issueSSL(site.domain, 'http01', caSel, site.root_path, selected);
+              log.textContent = res.log || '申请成功';
+              msg.textContent = `证书申请成功，剩余 ${res.days_left} 天`;
+              toast('证书已申请并启用 HTTPS');
+              setTimeout(() => { m.close(); load(); }, 800);
+            } catch (err) {
+              log.textContent = `${err.message}\n\n${err.data?.log || ''}`;
+              msg.textContent = '申请失败';
+              toast('证书申请失败', 'error');
+            }
+            return false;
+          },
+        },
+      ],
+    });
+  }
+
+  function openManualCertModal(site) {
+    const domains = site.domains?.length ? site.domains : [site.domain];
+    const body = document.createElement('div');
+    body.style.display = 'grid';
+    body.style.gap = '12px';
+    body.innerHTML = `
+      <div class="field"><span class="label">证书覆盖域名（必须全选）</span>
+        <div style="display:grid;gap:6px">${domains.map((d) => `<label class="checkbox"><input type="checkbox" value="${esc(d)}" checked /> ${esc(d)}</label>`).join('')}</div>
+      </div>
+      <label class="field"><span class="label">证书（PEM，包含完整证书链）</span>
+        <textarea class="textarea mono" id="site-cert-pem" style="min-height:150px" spellcheck="false" placeholder="-----BEGIN CERTIFICATE-----"></textarea>
+      </label>
+      <label class="field"><span class="label">私钥（PEM）</span>
+        <textarea class="textarea mono" id="site-key-pem" style="min-height:150px" spellcheck="false" placeholder="-----BEGIN PRIVATE KEY-----"></textarea>
+      </label>`;
+    const m = modal({
+      title: `填写证书 · ${site.domain}`,
+      size: 'wide',
+      body,
+      footer: [
+        { label: '取消', variant: 'btn-ghost' },
+        {
+          label: '保存并启用', variant: 'btn-primary', icon: 'save',
+          onClick: async () => {
+            const selected = [...body.querySelectorAll('input[type=checkbox]:checked')].map((x) => x.value);
+            if (selected.length !== domains.length) {
+              toast('证书必须覆盖站点的全部域名', 'warn');
+              return false;
+            }
+            const cert = body.querySelector('#site-cert-pem').value.trim();
+            const key = body.querySelector('#site-key-pem').value.trim();
+            if (!cert || !key) {
+              toast('请粘贴证书和私钥', 'warn');
+              return false;
+            }
+            try {
+              await api.importSSL(site.domain, selected, cert, key);
+              toast('证书已保存并启用 HTTPS');
+              m.close();
+              load();
+            } catch (err) {
+              toast(err.message, 'error');
+            }
             return false;
           },
         },

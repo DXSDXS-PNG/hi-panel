@@ -49,6 +49,7 @@ type Session struct {
 type Site struct {
 	ID         string    `json:"id"`
 	Domain     string    `json:"domain"`
+	Domains    []string  `json:"domains,omitempty"` // 主域名 + 附加域名
 	RootPath   string    `json:"root_path"`
 	ConfPath   string    `json:"conf_path"`
 	Type       string    `json:"type"` // static | php | proxy
@@ -68,6 +69,7 @@ type Site struct {
 // Cert 一张已申请的证书及其续签状态。
 type Cert struct {
 	Domain    string     `json:"domain"`
+	Domains   []string   `json:"domains,omitempty"` // 证书覆盖的域名（SAN）
 	CA        string     `json:"ca"`
 	Method    string     `json:"method"` // http01 | dns01
 	IssuedAt  time.Time  `json:"issued_at"`
@@ -223,14 +225,37 @@ func FindUserByID(st *State, id string) *User {
 	return nil
 }
 
-// FindSite 按域名查找站点。
+// FindSite 按域名查找站点（包含附加域名）。
 func FindSite(st *State, domain string) *Site {
+	domain = strings.ToLower(strings.TrimSpace(domain))
 	for i := range st.Sites {
-		if st.Sites[i].Domain == domain {
-			return &st.Sites[i]
+		s := &st.Sites[i]
+		if s.Domain == domain {
+			return s
+		}
+		for _, d := range s.Domains {
+			if d == domain {
+				return s
+			}
 		}
 	}
 	return nil
+}
+
+// SiteDomains 返回站点主域名和附加域名，旧数据没有 Domains 时回退到主域名。
+func SiteDomains(s *Site) []string {
+	if s == nil {
+		return nil
+	}
+	out := []string{s.Domain}
+	seen := map[string]bool{s.Domain: true}
+	for _, d := range s.Domains {
+		if d != "" && !seen[d] {
+			seen[d] = true
+			out = append(out, d)
+		}
+	}
+	return out
 }
 
 // FindCert 按域名查找证书。

@@ -1,6 +1,9 @@
 package api
 
 import (
+	"crypto/tls"
+	"crypto/x509"
+	"encoding/pem"
 	"errors"
 	"fmt"
 	"net/http"
@@ -15,19 +18,20 @@ import (
 )
 
 type certView struct {
-	Domain    string `json:"domain"`
-	CA        string `json:"ca"`
-	Method    string `json:"method"`
-	IssuedAt  string `json:"issued_at"`
-	ExpireAt  string `json:"expire_at"`
-	DaysLeft  int    `json:"days_left"`
-	AutoRenew bool   `json:"auto_renew"`
-	FailCount int    `json:"fail_count"`
-	LastError string `json:"last_error,omitempty"`
-	Installed bool   `json:"installed"`
-	InUse     bool   `json:"in_use"`
-	CertPath  string `json:"cert_path,omitempty"`
-	KeyPath   string `json:"key_path,omitempty"`
+	Domain    string   `json:"domain"`
+	Domains   []string `json:"domains,omitempty"`
+	CA        string   `json:"ca"`
+	Method    string   `json:"method"`
+	IssuedAt  string   `json:"issued_at"`
+	ExpireAt  string   `json:"expire_at"`
+	DaysLeft  int      `json:"days_left"`
+	AutoRenew bool     `json:"auto_renew"`
+	FailCount int      `json:"fail_count"`
+	LastError string   `json:"last_error,omitempty"`
+	Installed bool     `json:"installed"`
+	InUse     bool     `json:"in_use"`
+	CertPath  string   `json:"cert_path,omitempty"`
+	KeyPath   string   `json:"key_path,omitempty"`
 }
 
 func (s *Server) handleSSLStatus(w http.ResponseWriter, r *http.Request) {
@@ -47,7 +51,7 @@ func (s *Server) handleSSLStatus(w http.ResponseWriter, r *http.Request) {
 				inUse = true
 			}
 			certs = append(certs, certView{
-				Domain: c.Domain, CA: c.CA, Method: c.Method,
+				Domain: c.Domain, Domains: c.Domains, CA: c.CA, Method: c.Method,
 				IssuedAt: c.IssuedAt.Format(time.RFC3339), ExpireAt: c.ExpireAt.Format(time.RFC3339),
 				DaysLeft: days, AutoRenew: c.AutoRenew, FailCount: c.FailCount,
 				LastError: c.LastError, Installed: statErr == nil, InUse: inUse,
@@ -211,11 +215,184 @@ func (s *Server) handleSSLDelete(w http.ResponseWriter, r *http.Request) {
 	okMsg(w, "证书记录已删除（证书文件保留）", nil)
 }
 
+type importCertReq struct {
+	Domain  string   `json:"domain"`
+	Domains []string `json:"domains"`
+	Cert    string   `json:"cert"`
+	Key     string   `json:"key"`
+}
+
+func (s *Server) handleSSLImport(w http.ResponseWriter, r *http.Request) {
+	var req importCertReq
+	if err := decodeJSON(w, r, &req); err != nil {
+		failErr(w, http.StatusBadRequest, err)
+		return
+	}
+	req.Domain = strings.ToLower(strings.TrimSpace(req.Domain))
+	if err := sites.ValidateDomain(req.Domain); err != nil {
+		fail(w, http.StatusBadRequest, CodeBadRequest, err.Error())
+		return
+	}
+	if strings.TrimSpace(req.Cert) == "" || strings.TrimSpace(req.Key) == "" {
+		fail(w, http.StatusBadRequest, CodeBadRequest, "请粘贴证书和私钥")
+		return
+	}
+
+	var site store.Site
+	found := false
+	_ = s.Store.View(func(st *store.State) error {
+		if v := store.FindSite(st, req.Domain); v != nil {
+			site = *v
+			found = true
+		}
+		return nil
+	})
+	if !found {
+		fail(w, http.StatusBadRequest, CodeBadRequest, "站点不存在")
+		return
+	}
+	if site.Imported {
+		fail(w, http.StatusConflict, CodeConflict, "导入的站点不能由面板写入证书")
+		return
+	}
+
+	siteDomains := store.SiteDomains(&site)
+	owned := map[string]bool{}
+	for _, d := range siteDomains {
+		owned[d] = true
+	}
+	selected := []string{}
+	seen := map[string]bool{}
+	for _, d := range req.Domains {
+		d = strings.ToLower(strings.TrimSpace(d))
+		if d == "" || seen[d] {
+			continue
+		}
+		if !owned[d] {
+			fail(w, http.StatusBadRequest, CodeBadRequest, "域名 "+d+" 不属于这个站点")
+			return
+		}
+		seen[d] = true
+		selected = append(selected, d)
+	}
+	if len(selected) == 0 {
+		selected = append(selected, siteDomains...)
+	}
+	if len(selected) != len(siteDomains) {
+		fail(w, http.StatusBadRequest, CodeBadRequest, "启用 HTTPS 的证书必须覆盖站点的全部域名："+strings.Join(siteDomains, "、"))
+		return
+	}
+
+	pair, err := tls.X509KeyPair([]byte(req.Cert), []byte(req.Key))
+	if err != nil {
+		fail(w, http.StatusBadRequest, CodeBadRequest, "证书或私钥格式不正确，或两者不匹配："+err.Error())
+		return
+	}
+	if len(pair.Certificate) == 0 {
+		fail(w, http.StatusBadRequest, CodeBadRequest, "证书内容为空")
+		return
+	}
+	leaf, err := x509.ParseCertificate(pair.Certificate[0])
+	if err != nil {
+		fail(w, http.StatusBadRequest, CodeBadRequest, "证书解析失败："+err.Error())
+		return
+	}
+	if time.Now().After(leaf.NotAfter) {
+		fail(w, http.StatusBadRequest, CodeBadRequest, "证书已经过期")
+		return
+	}
+	for _, d := range selected {
+		if err := leaf.VerifyHostname(d); err != nil {
+			fail(w, http.StatusBadRequest, CodeBadRequest, "证书不包含域名 "+d+"，请确保证书覆盖所有站点域名")
+			return
+		}
+	}
+
+	dir := filepath.Join(s.SSL.CertDir(), req.Domain)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		fail(w, http.StatusInternalServerError, CodeInternal, "创建证书目录失败："+err.Error())
+		return
+	}
+	certPath := filepath.Join(dir, "fullchain.pem")
+	keyPath := filepath.Join(dir, "key.pem")
+	oldCert, _ := os.ReadFile(certPath)
+	oldKey, _ := os.ReadFile(keyPath)
+	restore := func() {
+		if oldCert != nil {
+			_ = os.WriteFile(certPath, oldCert, 0o600)
+		}
+		if oldKey != nil {
+			_ = os.WriteFile(keyPath, oldKey, 0o600)
+		}
+	}
+	if err := os.WriteFile(certPath+".new", []byte(strings.TrimSpace(req.Cert)+"\n"), 0o600); err != nil {
+		fail(w, http.StatusInternalServerError, CodeInternal, "写入证书失败："+err.Error())
+		return
+	}
+	if err := os.WriteFile(keyPath+".new", []byte(strings.TrimSpace(req.Key)+"\n"), 0o600); err != nil {
+		_ = os.Remove(certPath + ".new")
+		fail(w, http.StatusInternalServerError, CodeInternal, "写入私钥失败："+err.Error())
+		return
+	}
+	if err := os.Rename(certPath+".new", certPath); err != nil {
+		restore()
+		fail(w, http.StatusInternalServerError, CodeInternal, "保存证书失败："+err.Error())
+		return
+	}
+	if err := os.Rename(keyPath+".new", keyPath); err != nil {
+		restore()
+		fail(w, http.StatusInternalServerError, CodeInternal, "保存私钥失败："+err.Error())
+		return
+	}
+	_ = os.Chmod(keyPath, 0o600)
+
+	if err := s.applySiteSSL(req.Domain); err != nil {
+		restore()
+		fail(w, http.StatusBadRequest, CodeCommand, "证书已写入，但启用 HTTPS 失败："+err.Error())
+		return
+	}
+
+	ca := leaf.Issuer.CommonName
+	if ca == "" && len(leaf.Issuer.Organization) > 0 {
+		ca = leaf.Issuer.Organization[0]
+	}
+	cur := s.current(r)
+	_ = s.Store.Update(func(st *store.State) error {
+		c := store.FindCert(st, req.Domain)
+		if c == nil {
+			now := time.Now()
+			st.Certs = append(st.Certs, store.Cert{
+				Domain: req.Domain, Domains: selected, CA: ca, Method: "import",
+				IssuedAt: leaf.NotBefore, ExpireAt: leaf.NotAfter, AutoRenew: false,
+				CertPath: certPath, KeyPath: keyPath, LastTryAt: &now,
+			})
+			return nil
+		}
+		c.Domains = selected
+		c.CA = ca
+		c.Method = "import"
+		c.IssuedAt = leaf.NotBefore
+		c.ExpireAt = leaf.NotAfter
+		c.AutoRenew = false
+		c.FailCount = 0
+		c.LastError = ""
+		c.CertPath = certPath
+		c.KeyPath = keyPath
+		return nil
+	})
+	s.auditWrite(cur.user.Username, "ssl_import", req.Domain, r, nil)
+	okMsg(w, "证书已保存并启用 HTTPS", map[string]any{
+		"domain": req.Domain, "expire_at": leaf.NotAfter.Format(time.RFC3339),
+		"days_left": int(time.Until(leaf.NotAfter).Hours() / 24),
+	})
+}
+
 type issueReq struct {
-	Domain  string `json:"domain"`
-	Method  string `json:"method"`
-	CA      string `json:"ca"`
-	Webroot string `json:"webroot"`
+	Domain  string   `json:"domain"`
+	Domains []string `json:"domains"`
+	Method  string   `json:"method"`
+	CA      string   `json:"ca"`
+	Webroot string   `json:"webroot"`
 }
 
 func (s *Server) handleSSLIssue(w http.ResponseWriter, r *http.Request) {
@@ -281,6 +458,40 @@ func (s *Server) handleSSLIssue(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	names := []string{req.Domain}
+	if len(req.Domains) == 0 {
+		names = append([]string{}, store.SiteDomains(&site)...)
+	}
+	owned := map[string]bool{}
+	for _, d := range store.SiteDomains(&site) {
+		owned[d] = true
+	}
+	seen := map[string]bool{}
+	for _, d := range names {
+		seen[d] = true
+	}
+	for _, d := range req.Domains {
+		d = strings.ToLower(strings.TrimSpace(d))
+		if d == "" || seen[d] {
+			continue
+		}
+		if err := sites.ValidateDomain(d); err != nil {
+			fail(w, http.StatusBadRequest, CodeBadRequest, err.Error())
+			return
+		}
+		if !owned[d] {
+			fail(w, http.StatusBadRequest, CodeBadRequest, "域名 "+d+" 不属于站点 "+site.Domain)
+			return
+		}
+		seen[d] = true
+		names = append(names, d)
+	}
+	if len(names) != len(owned) {
+		fail(w, http.StatusBadRequest, CodeBadRequest, "启用 HTTPS 的证书必须覆盖站点的全部域名："+strings.Join(store.SiteDomains(&site), "、"))
+		return
+	}
+	req.Domains = names
+
 	// 同一域名只阻止并发申请，不做 24 小时硬限制：
 	// 用户修正 DNS / 防火墙后应当可以立即重试，真正的配额由 CA 自己控制。
 	s.sslMu.Lock()
@@ -305,7 +516,7 @@ func (s *Server) handleSSLIssue(w http.ResponseWriter, r *http.Request) {
 		ca = s.Cfg.Acme.CA
 	}
 	cur := s.current(r)
-	certPath, keyPath, expire, log, err := s.SSL.Issue(req.Domain, req.Method, webroot)
+	certPath, keyPath, expire, log, err := s.SSL.IssueDomains(req.Domains, req.Method, webroot)
 	if err != nil {
 		s.Audit.Log(store.AuditEntry{
 			Time: time.Now(), User: cur.user.Username, Action: "ssl_issue",
@@ -316,7 +527,7 @@ func (s *Server) handleSSLIssue(w http.ResponseWriter, r *http.Request) {
 			c := store.FindCert(state, req.Domain)
 			if c == nil {
 				state.Certs = append(state.Certs, store.Cert{
-					Domain: req.Domain, CA: ca, Method: req.Method,
+					Domain: req.Domain, Domains: req.Domains, CA: ca, Method: req.Method,
 					AutoRenew: true, FailCount: 1, LastError: err.Error(),
 					IssuedAt: now, LastTryAt: &now,
 				})
@@ -348,6 +559,7 @@ func (s *Server) handleSSLIssue(w http.ResponseWriter, r *http.Request) {
 		state.SSLApply[req.Domain] = now
 		c.CA = ca
 		c.Method = req.Method
+		c.Domains = req.Domains
 		c.IssuedAt = now
 		c.ExpireAt = expire
 		c.CertPath = certPath
@@ -365,6 +577,28 @@ func (s *Server) handleSSLIssue(w http.ResponseWriter, r *http.Request) {
 		"domain": req.Domain, "expire_at": expire.Format(time.RFC3339),
 		"days_left": days, "log": log, "warning": warning,
 	})
+}
+
+// certCoversDomains 检查证书文件是否覆盖全部域名。
+func certCoversDomains(certPath string, domains []string) error {
+	data, err := os.ReadFile(certPath)
+	if err != nil {
+		return errors.New("证书文件不存在，请重新申请证书")
+	}
+	block, _ := pem.Decode(data)
+	if block == nil {
+		return errors.New("证书文件格式不正确")
+	}
+	leaf, err := x509.ParseCertificate(block.Bytes)
+	if err != nil {
+		return errors.New("证书解析失败：" + err.Error())
+	}
+	for _, d := range domains {
+		if err := leaf.VerifyHostname(d); err != nil {
+			return fmt.Errorf("当前证书不包含域名 %s，请先申请覆盖全部域名的新证书", d)
+		}
+	}
+	return nil
 }
 
 // applySiteSSL 用已安装的证书重新生成站点配置并启用 443。
@@ -391,7 +625,8 @@ func (s *Server) applySiteSSL(domain string) error {
 		return errors.New("证书文件不存在，请重新申请")
 	}
 	p := sites.Params{
-		Domain: site.Domain, RootPath: site.RootPath, Type: site.Type,
+		Domain: site.Domain, Domains: store.SiteDomains(&site),
+		RootPath: site.RootPath, Type: site.Type,
 		ProxyTo: site.ProxyTo, PHPVersion: site.PHPVersion, PHPAddr: site.PHPAddr, Template: site.Template,
 		Rewrite: site.Rewrite, Custom: site.Custom, SSL: true, CertPath: certPath, KeyPath: keyPath,
 	}

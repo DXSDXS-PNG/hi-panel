@@ -13,30 +13,32 @@ import (
 )
 
 type siteView struct {
-	Domain       string `json:"domain"`
-	RootPath     string `json:"root_path"`
-	Type         string `json:"type"`
-	ProxyTo      string `json:"proxy_to,omitempty"`
-	PHPVersion   string `json:"php_version,omitempty"`
-	PHPAddr      string `json:"php_addr,omitempty"`
-	Template     string `json:"template,omitempty"`
-	Rewrite      string `json:"rewrite,omitempty"`
-	Custom       string `json:"custom,omitempty"`
-	Remark       string `json:"remark,omitempty"`
-	SSL          bool   `json:"ssl"`
-	Enabled      bool   `json:"enabled"`
-	ConfigExists bool   `json:"config_exists"`
-	EnabledNow   bool   `json:"enabled_now"`
-	ConfPath     string `json:"conf_path"`
-	CertDays     int    `json:"cert_days,omitempty"`
-	CreatedAt    string `json:"created_at"`
+	Domain       string   `json:"domain"`
+	Domains      []string `json:"domains,omitempty"`
+	RootPath     string   `json:"root_path"`
+	Type         string   `json:"type"`
+	ProxyTo      string   `json:"proxy_to,omitempty"`
+	PHPVersion   string   `json:"php_version,omitempty"`
+	PHPAddr      string   `json:"php_addr,omitempty"`
+	Template     string   `json:"template,omitempty"`
+	Rewrite      string   `json:"rewrite,omitempty"`
+	Custom       string   `json:"custom,omitempty"`
+	Remark       string   `json:"remark,omitempty"`
+	SSL          bool     `json:"ssl"`
+	Enabled      bool     `json:"enabled"`
+	ConfigExists bool     `json:"config_exists"`
+	EnabledNow   bool     `json:"enabled_now"`
+	ConfPath     string   `json:"conf_path"`
+	CertDays     int      `json:"cert_days,omitempty"`
+	CreatedAt    string   `json:"created_at"`
 }
 
 func (s *Server) siteViews(st *store.State) []siteView {
 	out := make([]siteView, 0, len(st.Sites))
 	for _, site := range st.Sites {
 		v := siteView{
-			Domain: site.Domain, RootPath: site.RootPath, Type: site.Type,
+			Domain: site.Domain, Domains: store.SiteDomains(&site),
+			RootPath: site.RootPath, Type: site.Type,
 			ProxyTo: site.ProxyTo, PHPVersion: site.PHPVersion, PHPAddr: site.PHPAddr, Template: site.Template,
 			Rewrite: site.Rewrite, Custom: site.Custom, Remark: site.Remark, SSL: site.SSL, Enabled: site.Enabled,
 			ConfPath: s.Sites.ConfPath(site.Domain), CreatedAt: site.CreatedAt.Format(time.RFC3339),
@@ -72,26 +74,54 @@ func (s *Server) handleSiteList(w http.ResponseWriter, r *http.Request) {
 }
 
 type siteReq struct {
-	Domain     string `json:"domain"`
-	RootPath   string `json:"root_path"`
-	Type       string `json:"type"`
-	ProxyTo    string `json:"proxy_to"`
-	PHPVersion string `json:"php_version"`
-	PHPAddr    string `json:"php_addr"`
-	Template   string `json:"template"`
-	Rewrite    string `json:"rewrite"`
-	Custom     string `json:"custom"`
-	Remark     string `json:"remark"`
-	SSL        bool   `json:"ssl"`
+	Domain     string   `json:"domain"`
+	Domains    []string `json:"domains"`
+	RootPath   string   `json:"root_path"`
+	Type       string   `json:"type"`
+	ProxyTo    string   `json:"proxy_to"`
+	PHPVersion string   `json:"php_version"`
+	PHPAddr    string   `json:"php_addr"`
+	Template   string   `json:"template"`
+	Rewrite    string   `json:"rewrite"`
+	Custom     string   `json:"custom"`
+	Remark     string   `json:"remark"`
+	SSL        bool     `json:"ssl"`
 }
 
 func (req siteReq) params(ssl bool, certPath, keyPath string) sites.Params {
 	return sites.Params{
-		Domain: req.Domain, RootPath: req.RootPath, Type: req.Type,
+		Domain: req.Domain, Domains: req.Domains, RootPath: req.RootPath, Type: req.Type,
 		ProxyTo: req.ProxyTo, PHPVersion: req.PHPVersion, PHPAddr: req.PHPAddr, Template: req.Template,
 		Rewrite: req.Rewrite, Custom: req.Custom, Remark: req.Remark, SSL: ssl,
 		CertPath: certPath, KeyPath: keyPath,
 	}
+}
+
+// normalizeSiteDomains 返回主域名 + 去重后的附加域名；未填写附加域名时默认带 www。
+func normalizeSiteDomains(primary string, aliases []string, addWWW bool) ([]string, error) {
+	primary = strings.ToLower(strings.TrimSpace(primary))
+	if err := sites.ValidateDomain(primary); err != nil {
+		return nil, err
+	}
+	out := []string{primary}
+	seen := map[string]bool{primary: true}
+	for _, d := range aliases {
+		d = strings.ToLower(strings.TrimSpace(d))
+		if d == "" {
+			continue
+		}
+		if err := sites.ValidateDomain(d); err != nil {
+			return nil, err
+		}
+		if !seen[d] {
+			seen[d] = true
+			out = append(out, d)
+		}
+	}
+	if addWWW && len(out) == 1 && !strings.HasPrefix(primary, "www.") {
+		out = append(out, "www."+primary)
+	}
+	return out, nil
 }
 
 func (s *Server) handleSiteCreate(w http.ResponseWriter, r *http.Request) {
@@ -101,6 +131,12 @@ func (s *Server) handleSiteCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	req.Domain = strings.ToLower(strings.TrimSpace(req.Domain))
+	domains, err := normalizeSiteDomains(req.Domain, req.Domains, true)
+	if err != nil {
+		fail(w, http.StatusBadRequest, CodeBadRequest, err.Error())
+		return
+	}
+	req.Domains = domains
 	req.RootPath = strings.TrimSpace(req.RootPath)
 	if req.RootPath == "" {
 		req.RootPath = s.Sites.DefaultRoot(req.Domain)
@@ -126,11 +162,16 @@ func (s *Server) handleSiteCreate(w http.ResponseWriter, r *http.Request) {
 	}
 	existing := false
 	_ = s.Store.View(func(st *store.State) error {
-		existing = store.FindSite(st, req.Domain) != nil
+		for _, d := range domains {
+			if store.FindSite(st, d) != nil {
+				existing = true
+				break
+			}
+		}
 		return nil
 	})
 	if existing {
-		fail(w, http.StatusConflict, CodeConflict, "面板里已经有这个域名的站点了")
+		fail(w, http.StatusConflict, CodeConflict, "面板里已经有使用这个域名的站点了")
 		return
 	}
 	confPath, err := s.Sites.Create(p)
@@ -141,7 +182,7 @@ func (s *Server) handleSiteCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	site := store.Site{
-		ID: randID(), Domain: req.Domain, RootPath: req.RootPath, ConfPath: confPath,
+		ID: randID(), Domain: req.Domain, Domains: domains, RootPath: req.RootPath, ConfPath: confPath,
 		Type: req.Type, ProxyTo: req.ProxyTo, PHPVersion: req.PHPVersion, PHPAddr: req.PHPAddr,
 		Template: req.Template, Rewrite: req.Rewrite, Custom: req.Custom, Remark: req.Remark,
 		SSL: false, Enabled: true, CreatedAt: time.Now(),
@@ -184,6 +225,28 @@ func (s *Server) handleSiteUpdate(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusConflict, CodeConflict, "该站点是从已有 Nginx 配置导入的，面板不会改写原文件；请先在原面板/手动编辑配置，或删除记录后在本面板新建站点")
 		return
 	}
+	if len(req.Domains) == 0 {
+		req.Domains = store.SiteDomains(&site)
+	}
+	domains, err := normalizeSiteDomains(req.Domain, req.Domains, false)
+	if err != nil {
+		fail(w, http.StatusBadRequest, CodeBadRequest, err.Error())
+		return
+	}
+	req.Domains = domains
+	conflict := false
+	_ = s.Store.View(func(st *store.State) error {
+		for _, d := range domains {
+			if v := store.FindSite(st, d); v != nil && v.ID != site.ID {
+				conflict = true
+			}
+		}
+		return nil
+	})
+	if conflict {
+		fail(w, http.StatusConflict, CodeConflict, "有域名已被其他站点使用")
+		return
+	}
 	if req.RootPath == "" {
 		req.RootPath = site.RootPath
 	}
@@ -195,6 +258,7 @@ func (s *Server) handleSiteUpdate(w http.ResponseWriter, r *http.Request) {
 	}
 	certPath, keyPath := "", ""
 	sslOn := false
+	sslDisableReason := ""
 	if site.SSL {
 		certPath = filepath.Join(s.SSL.CertDir(), req.Domain, "fullchain.pem")
 		keyPath = filepath.Join(s.SSL.CertDir(), req.Domain, "key.pem")
@@ -202,9 +266,17 @@ func (s *Server) handleSiteUpdate(w http.ResponseWriter, r *http.Request) {
 			sslOn = true
 		}
 	}
+	if sslOn {
+		if err := certCoversDomains(certPath, domains); err != nil {
+			sslOn = false
+			certPath = ""
+			keyPath = ""
+			sslDisableReason = err.Error()
+		}
+	}
 	p := req.params(sslOn, certPath, keyPath)
 	cur := s.current(r)
-	err := s.Sites.Update(p)
+	err = s.Sites.Update(p)
 	s.auditWrite(cur.user.Username, "site_update", req.Domain, r, err)
 	if err != nil {
 		fail(w, http.StatusBadRequest, CodeCommand, err.Error())
@@ -212,6 +284,7 @@ func (s *Server) handleSiteUpdate(w http.ResponseWriter, r *http.Request) {
 	}
 	_ = s.Store.Update(func(st *store.State) error {
 		if v := store.FindSite(st, req.Domain); v != nil {
+			v.Domains = domains
 			v.RootPath = req.RootPath
 			v.Type = req.Type
 			v.ProxyTo = req.ProxyTo
@@ -225,7 +298,11 @@ func (s *Server) handleSiteUpdate(w http.ResponseWriter, r *http.Request) {
 		}
 		return nil
 	})
-	okMsg(w, "站点配置已更新", nil)
+	msg := "站点配置已更新"
+	if sslDisableReason != "" {
+		msg = "站点已更新，HTTPS 已关闭：" + sslDisableReason + "；请重新申请覆盖全部域名的证书"
+	}
+	okMsg(w, msg, map[string]any{"message": msg})
 }
 
 type siteDomainReq struct {

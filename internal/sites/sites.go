@@ -25,6 +25,7 @@ import (
 // Params 是创建一个站点所需的参数。
 type Params struct {
 	Domain     string
+	Domains    []string // 主域名 + 附加域名；为空时自动带 www
 	RootPath   string
 	Type       string // static | php | proxy
 	ProxyTo    string
@@ -241,6 +242,11 @@ func (m *Manager) Validate(p Params) error {
 	if err := ValidateDomain(p.Domain); err != nil {
 		return err
 	}
+	for _, d := range siteNames(p) {
+		if err := ValidateDomain(d); err != nil {
+			return err
+		}
+	}
 	if err := m.ValidateRoot(p.RootPath); err != nil {
 		return err
 	}
@@ -285,13 +291,31 @@ func (m *Manager) Validate(p Params) error {
 
 var proxyRe = regexp.MustCompile(`^https?://[a-zA-Z0-9\.\-_\[\]:]+(:\d{1,5})?(/[^\s]*)?$`)
 
+// siteNames 返回 Nginx server_name 使用的域名列表。
+func siteNames(p Params) []string {
+	primary := strings.ToLower(strings.TrimSpace(p.Domain))
+	out := []string{primary}
+	seen := map[string]bool{primary: true}
+	for _, d := range p.Domains {
+		d = strings.ToLower(strings.TrimSpace(d))
+		if d != "" && !seen[d] {
+			seen[d] = true
+			out = append(out, d)
+		}
+	}
+	if len(p.Domains) == 0 && !strings.HasPrefix(primary, "www.") {
+		w := "www." + primary
+		if !seen[w] {
+			out = append(out, w)
+		}
+	}
+	return out
+}
+
 // Render 生成站点配置文本。
 func (m *Manager) Render(p Params) string {
 	domain := strings.ToLower(strings.TrimSpace(p.Domain))
-	names := domain
-	if !strings.HasPrefix(domain, "www.") {
-		names = domain + " www." + domain
-	}
+	names := strings.Join(siteNames(p), " ")
 	var b strings.Builder
 	b.WriteString("# 由你好面板生成 · " + time.Now().Format("2006-01-02 15:04:05") + "\n")
 	b.WriteString("# 如需手改，请在面板中编辑，面板会先做 nginx -t 校验再加载\n\n")

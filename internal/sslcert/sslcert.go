@@ -102,15 +102,33 @@ func (m *Manager) InstallAcme(email string) (string, error) {
 	return res.Stdout + res.Stderr, nil
 }
 
-// Issue 申请证书并安装到面板目录。method 仅支持 http01（v1）。
+// Issue 申请单域名证书。
 func (m *Manager) Issue(domain, method, webroot string) (certPath, keyPath string, expire time.Time, log string, err error) {
+	return m.IssueDomains([]string{domain}, method, webroot)
+}
+
+// IssueDomains 申请一张包含多个域名（SAN）的证书，第一个域名作为主域名。
+func (m *Manager) IssueDomains(domains []string, method, webroot string) (certPath, keyPath string, expire time.Time, log string, err error) {
 	if ok, msg := m.Available(); !ok {
 		return "", "", time.Time{}, "", errors.New(msg)
 	}
 	if method != "" && method != "http01" {
 		return "", "", time.Time{}, "", errors.New("v1 仅支持 HTTP-01 验证（DNS-01 需要 DNS API 密钥，将在后续版本提供）")
 	}
-	domain = strings.ToLower(strings.TrimSpace(domain))
+	seen := map[string]bool{}
+	var names []string
+	for _, d := range domains {
+		d = strings.ToLower(strings.TrimSpace(d))
+		if d == "" || seen[d] {
+			continue
+		}
+		seen[d] = true
+		names = append(names, d)
+	}
+	if len(names) == 0 {
+		return "", "", time.Time{}, "", errors.New("至少需要一个域名")
+	}
+	domain := names[0]
 	if webroot == "" {
 		webroot = m.cfg.Webroot
 	}
@@ -118,13 +136,17 @@ func (m *Manager) Issue(domain, method, webroot string) (certPath, keyPath strin
 		return "", "", time.Time{}, "", fmt.Errorf("网站根目录不存在：%s，请先创建站点", webroot)
 	}
 	acme := m.AcmePath()
-	args := []string{
-		"--issue", "-d", domain, "-w", webroot,
+	args := []string{"--issue"}
+	for _, d := range names {
+		args = append(args, "-d", d)
+	}
+	args = append(args,
+		"-w", webroot,
 		"--keylength", "ec-256",
 		"--server", m.CAFlag(),
 		"--log",
 		"--force",
-	}
+	)
 	if m.cfg.Email != "" && strings.EqualFold(m.CAFlag(), "zerossl") {
 		// ZeroSSL 需要先注册账号（幂等）
 		reg := svc.Run(context.Background(), 60*time.Second, acme,
