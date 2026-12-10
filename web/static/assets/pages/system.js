@@ -12,13 +12,8 @@ let procCache = [];
 export async function render(root, ctx) {
   root.innerHTML = `
     <div class="page">
-      <div class="page-head">
-        <div>
-          <h2>进程与服务</h2>
-        </div>
-        <div class="actions">
-          <button class="btn btn-ghost" id="sys-refresh">${icon('refresh', 15)} 刷新</button>
-        </div>
+      <div class="page-actions">
+        <button class="btn btn-ghost" id="sys-refresh">${icon('refresh', 15)} 刷新</button>
       </div>
       <div class="card">
         <div class="tabs" id="sys-tabs">

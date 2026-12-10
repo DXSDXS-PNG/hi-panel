@@ -10,12 +10,9 @@ let state = { instances: [], container: '', databases: [] };
 export async function render(root, ctx) {
   root.innerHTML = `
     <div class="page">
-      <div class="page-head">
-        <div><h2>数据库</h2></div>
-        <div class="actions">
-          <button class="btn btn-ghost" id="db-refresh">${icon('refresh', 15)} 刷新</button>
-          <button class="btn btn-primary" id="db-create">${icon('plus', 15)} 新建数据库</button>
-        </div>
+      <div class="page-actions">
+        <button class="btn btn-ghost" id="db-refresh">${icon('refresh', 15)} 刷新</button>
+        <button class="btn btn-primary" id="db-create">${icon('plus', 15)} 新建数据库</button>
       </div>
       <div id="db-instances" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px"></div>
       <div id="db-notice"></div>

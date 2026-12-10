@@ -8,11 +8,6 @@ import {
 export async function render(root, ctx) {
   root.innerHTML = `
     <div class="page">
-      <div class="page-head">
-        <div>
-          <h2>设置</h2>
-        </div>
-      </div>
       <div id="set-notice"></div>
       <div class="grid grid-2">
         <div class="card">

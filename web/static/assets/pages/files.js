@@ -23,16 +23,11 @@ const pageSize = 20;
 export async function render(root, ctx) {
   root.innerHTML = `
     <div class="page">
-      <div class="page-head">
-        <div>
-          <h2>文件管理</h2>
-        </div>
-        <div class="actions">
-          <input type="file" id="file-input" multiple hidden />
-          <button class="btn btn-primary" id="btn-upload">${icon('upload', 15)} 上传</button>
-          <button class="btn btn-ghost" id="btn-new-dir">${icon('folder-plus', 15)} 新建文件夹</button>
-          <button class="btn btn-ghost" id="btn-new-file">${icon('file-plus', 15)} 新建文件</button>
-        </div>
+      <div class="page-actions">
+        <input type="file" id="file-input" multiple hidden />
+        <button class="btn btn-primary" id="btn-upload">${icon('upload', 15)} 上传</button>
+        <button class="btn btn-ghost" id="btn-new-dir">${icon('folder-plus', 15)} 新建文件夹</button>
+        <button class="btn btn-ghost" id="btn-new-file">${icon('file-plus', 15)} 新建文件</button>
       </div>
 
       <div id="files-alert"></div>

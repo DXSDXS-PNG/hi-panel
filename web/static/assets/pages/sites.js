@@ -10,15 +10,10 @@ let data = null;
 export async function render(root, ctx) {
   root.innerHTML = `
     <div class="page">
-      <div class="page-head">
-        <div>
-          <h2>网站</h2>
-        </div>
-        <div class="actions">
-          <button class="btn btn-ghost" id="site-scan">${icon('search', 15)} 扫描已有站点</button>
-          <button class="btn btn-ghost" id="site-refresh">${icon('refresh', 15)} 刷新</button>
-          <button class="btn btn-primary" id="site-create">${icon('plus', 15)} 新建网站</button>
-        </div>
+      <div class="page-actions">
+        <button class="btn btn-ghost" id="site-scan">${icon('search', 15)} 扫描已有站点</button>
+        <button class="btn btn-ghost" id="site-refresh">${icon('refresh', 15)} 刷新</button>
+        <button class="btn btn-primary" id="site-create">${icon('plus', 15)} 新建网站</button>
       </div>
       <div id="site-notice"></div>
       <div id="site-list"></div>

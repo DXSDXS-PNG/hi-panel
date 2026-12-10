@@ -14,13 +14,8 @@ let dbManager = null;
 export async function render(root) {
   root.innerHTML = `
     <div class="page">
-      <div class="page-head">
-        <div>
-          <h2>应用商店</h2>
-        </div>
-        <div class="actions">
-          <button class="btn btn-ghost" id="apps-refresh">${icon('refresh', 15)} 刷新</button>
-        </div>
+      <div class="page-actions">
+        <button class="btn btn-ghost" id="apps-refresh">${icon('refresh', 15)} 刷新</button>
       </div>
       <div id="apps-notice"></div>
       <div class="grid grid-3" id="apps-summary"></div>

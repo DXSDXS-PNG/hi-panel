@@ -13,15 +13,6 @@ let history = [];
 export async function render(root, ctx) {
   root.innerHTML = `
     <div class="page">
-      <div class="page-head">
-        <div>
-          <h2>概览</h2>
-        </div>
-        <div class="actions">
-          <span class="badge badge-green"><i></i>运行正常</span>
-          <button class="btn btn-ghost btn-sm" id="ov-refresh">${icon('refresh', 14)} 刷新</button>
-        </div>
-      </div>
 
       <div id="ov-notices"></div>
 
@@ -153,7 +144,6 @@ export async function render(root, ctx) {
     </div>`;
 
   chartCanvas = document.getElementById('ov-chart');
-  document.getElementById('ov-refresh').addEventListener('click', () => load(true));
   root.querySelectorAll('[data-go]').forEach((b) => {
     b.addEventListener('click', () => ctx.navigate(b.dataset.go));
   });

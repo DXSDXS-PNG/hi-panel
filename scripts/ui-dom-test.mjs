@@ -298,7 +298,7 @@ try {
     const body = document.querySelector('#page')?.textContent || '';
     const title = document.querySelector('#topbar-title')?.textContent || '';
     const failed = body.includes('页面加载失败');
-    const hasHead = !!document.querySelector('#page .page-head h2');
+    const hasHead = !!document.querySelector('#page .page');
     check(`页面：${label}`, !failed && hasHead && title === label,
       failed ? '渲染出错' : `title=${title}`);
     if (failed) errors.push(`页面 ${label} 渲染失败：${body.slice(0, 200)}`);

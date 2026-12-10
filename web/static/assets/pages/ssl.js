@@ -10,15 +10,10 @@ let data = null;
 export async function render(root, ctx) {
   root.innerHTML = `
     <div class="page">
-      <div class="page-head">
-        <div>
-          <h2>SSL 证书</h2>
-        </div>
-        <div class="actions">
-          <button class="btn btn-ghost" id="ssl-acme">${icon('download', 15)} 安装 acme.sh</button>
-          <button class="btn btn-ghost" id="ssl-refresh">${icon('refresh', 15)} 刷新</button>
-          <button class="btn btn-primary" id="ssl-issue">${icon('shield', 15)} 申请证书</button>
-        </div>
+      <div class="page-actions">
+        <button class="btn btn-ghost" id="ssl-acme">${icon('download', 15)} 安装 acme.sh</button>
+        <button class="btn btn-ghost" id="ssl-refresh">${icon('refresh', 15)} 刷新</button>
+        <button class="btn btn-primary" id="ssl-issue">${icon('shield', 15)} 申请证书</button>
       </div>
       <div id="ssl-notice"></div>
       <div class="grid grid-3" id="ssl-summary"></div>

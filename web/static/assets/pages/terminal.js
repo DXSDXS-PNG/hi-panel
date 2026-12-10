@@ -6,14 +6,9 @@ import { esc, icon, toast, badge } from '../ui.js';
 export async function render(root, ctx) {
   root.innerHTML = `
     <div class="page">
-      <div class="page-head">
-        <div>
-          <h2>终端</h2>
-        </div>
-        <div class="actions">
-          <button class="btn btn-ghost" id="term-reconnect">${icon('refresh', 15)} 重新连接</button>
-          <button class="btn btn-ghost" id="term-clear">${icon('trash', 15)} 清屏</button>
-        </div>
+      <div class="page-actions">
+        <button class="btn btn-ghost" id="term-reconnect">${icon('refresh', 15)} 重新连接</button>
+        <button class="btn btn-ghost" id="term-clear">${icon('trash', 15)} 清屏</button>
       </div>
       <div class="term-wrap">
         <div class="term-shell">

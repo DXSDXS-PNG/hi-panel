@@ -8,12 +8,9 @@ import {
 export async function render(root) {
   root.innerHTML = `
     <div class="page">
-      <div class="page-head">
-        <div><h2>回收站</h2></div>
-        <div class="actions">
-          <button class="btn btn-ghost" id="trash-refresh">${icon('refresh', 15)} 刷新</button>
-          <button class="btn btn-danger" id="trash-empty">${icon('trash', 15)} 清空回收站</button>
-        </div>
+      <div class="page-actions">
+        <button class="btn btn-ghost" id="trash-refresh">${icon('refresh', 15)} 刷新</button>
+        <button class="btn btn-danger" id="trash-empty">${icon('trash', 15)} 清空回收站</button>
       </div>
       <div class="card">
         <div id="trash-table"></div>
