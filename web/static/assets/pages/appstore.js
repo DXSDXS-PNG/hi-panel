@@ -80,7 +80,7 @@ function renderNotice() {
 }
 
 function renderSummary() {
-  const apps = data.apps || [];
+  const apps = (data.apps || []).map(effectiveApp);
   const installed = apps.filter((a) => a.installed).length;
   const running = apps.filter((a) => a.status === 'running').length;
   const pm = data.package_manager ? data.package_manager.toUpperCase() : '未检测到';
@@ -91,6 +91,22 @@ function renderSummary() {
       <div class="stat-value">${running}<small>个</small></div></div>
     <div class="card stat"><div class="stat-top"><div class="stat-icon">${icon('terminal', 18)}</div><div class="stat-label">包管理器</div></div>
       <div class="stat-value" style="font-size:20px">${esc(pm)}</div></div>`;
+}
+
+function effectiveApp(app) {
+  if (app.id === 'php') {
+    const runtimes = phpData?.runtimes || [];
+    if (runtimes.length) {
+      const running = runtimes.some((rt) => rt.status === 'running');
+      return {
+        ...app,
+        installed: true,
+        status: running ? 'running' : 'stopped',
+        version: runtimes.map((rt) => rt.version).join(' / '),
+      };
+    }
+  }
+  return app;
 }
 
 function statusBadge(app) {
@@ -104,7 +120,7 @@ function statusBadge(app) {
 
 function renderGrid() {
   const box = document.getElementById('apps-grid');
-  const apps = data.apps || [];
+  const apps = (data.apps || []).map(effectiveApp);
   if (!apps.length) {
     box.innerHTML = `<div class="empty"><div class="ico">${icon('box', 24)}</div><h4>没有可管理的运行环境</h4></div>`;
     return;
@@ -125,6 +141,7 @@ function renderGrid() {
 }
 
 function appCard(app) {
+  app = effectiveApp(app);
   const installed = app.installed;
   const controls = [];
   if (app.can_control) {
@@ -141,11 +158,14 @@ function appCard(app) {
       : installed
         ? (controls.join('') || '')
         : `<button class="btn btn-primary btn-sm" data-install="${esc(app.id)}" ${app.can_install ? '' : 'disabled'}>${icon('download', 14)} 安装</button>`;
+  const dockerBadge = app.id === 'php' && phpData?.runtimes?.length
+    ? badge(`Docker ${phpData.runtimes.length}`, 'gray')
+    : '';
   return `<div class="card" style="padding:18px;display:flex;flex-direction:column;gap:10px">
     <div style="display:flex;align-items:center;gap:10px">
       <div class="stat-icon" style="width:38px;height:38px">${icon(app.icon, 19)}</div>
       <div style="flex:1;min-width:0">
-        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><strong>${esc(app.name)}</strong>${statusBadge(app)}</div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><strong>${esc(app.name)}</strong>${statusBadge(app)}${dockerBadge}</div>
       </div>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:auto">${action}</div>
