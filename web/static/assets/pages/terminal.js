@@ -15,9 +15,6 @@ export async function render(root, ctx) {
           <button class="btn btn-ghost" id="term-clear">${icon('trash', 15)} 清屏</button>
         </div>
       </div>
-      <div class="notice warn">${icon('alert', 18)}<div>
-        终端以 <strong>root</strong> 运行，命令会直接生效。
-      </div></div>
       <div class="term-wrap">
         <div class="term-shell">
           <div class="term-bar">

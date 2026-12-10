@@ -27,10 +27,6 @@ export async function render(root, ctx) {
           <button class="btn btn-primary" id="task-create">${icon('plus', 15)} 新建任务</button>
         </div>
       </div>
-      <div class="notice warn">${icon('alert', 18)}<div>
-        计划任务以 <strong>root</strong> 身份执行，命令会直接生效。请只运行你理解并信任的命令，
-        不要在命令里写明文密码（会保存在面板数据目录）。
-      </div></div>
       <div id="task-notice"></div>
       <div class="card">
         <div class="card-head"><div><h3>任务列表</h3></div></div>
