@@ -301,7 +301,8 @@ function openPHPInstall() {
         </select>
       </label>
       <label class="field"><span class="label">监听端口</span>
-        <input class="input mono" id="php-port" type="number" min="1024" max="65535" value="9001" />
+        <input class="input mono" id="php-port" type="number" min="1024" max="65535" value="${Number(phpData.next_port) || 9001}" />
+        <div class="tiny muted" id="php-port-state"></div>
       </label>
       <label class="field span-2"><span class="label">PHP 扩展</span>
         <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:6px 12px">
@@ -311,6 +312,29 @@ function openPHPInstall() {
     </div>
     <pre class="log-view" id="php-build-log" style="max-height:320px;margin-top:12px">等待开始…</pre>`;
   const pre = body.querySelector('#php-build-log');
+  const portInput = body.querySelector('#php-port');
+  const portState = body.querySelector('#php-port-state');
+  const checkPort = async () => {
+    const port = Number(portInput.value);
+    if (!port || port < 1024 || port > 65535) {
+      portState.textContent = '端口范围 1024–65535';
+      return;
+    }
+    try {
+      const res = await api.phpPort(port);
+      if (res.available) {
+        portState.textContent = '端口可用';
+        return;
+      }
+      portInput.value = res.suggested;
+      portState.textContent = `端口 ${port} 被占用，已改为 ${res.suggested}`;
+    } catch (err) {
+      portState.textContent = err.message;
+    }
+  };
+  portInput.addEventListener('change', checkPort);
+  portInput.addEventListener('blur', checkPort);
+  checkPort();
   modal({
     title: '安装 PHP 运行时',
     size: 'wide',
@@ -321,13 +345,20 @@ function openPHPInstall() {
         label: '开始安装', variant: 'btn-primary', icon: 'download',
         onClick: async () => {
           const version = body.querySelector('#php-ver').value;
-          const port = Number(body.querySelector('#php-port').value);
+          const port = Number(portInput.value);
           const exts = [...body.querySelectorAll('input[type=checkbox]:checked')].map((x) => x.value);
           if (!port || port < 1024 || port > 65535) {
             toast('端口必须在 1024–65535 之间', 'warn');
             return false;
           }
           try {
+            const check = await api.phpPort(port);
+            if (!check.available) {
+              portInput.value = check.suggested;
+              portState.textContent = `端口 ${port} 被占用，已改为 ${check.suggested}`;
+              toast(`端口 ${port} 被占用，已改为 ${check.suggested}`, 'warn');
+              return false;
+            }
             pre.textContent = `正在创建 PHP ${version} 安装任务…`;
             const res = await api.installPHP({ version, extensions: exts, port });
             const jobId = res.job_id;
@@ -347,6 +378,10 @@ function openPHPInstall() {
               }
             }
           } catch (err) {
+            if (err.data?.suggested_port) {
+              portInput.value = err.data.suggested_port;
+              portState.textContent = `端口被占用，已改为 ${err.data.suggested_port}`;
+            }
             pre.textContent += `\n\n安装失败：${err.message}`;
             toast(err.message, 'error');
           }

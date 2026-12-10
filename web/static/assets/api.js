@@ -139,6 +139,7 @@ export const api = {
   appJob: (id) => request(`/api/apps/job?id=${encodeURIComponent(id)}`),
   controlApp: (id, action) => request('/api/apps/control', { method: 'POST', body: { id, action } }),
   phpApps: () => request('/api/apps/php'),
+  phpPort: (port) => request(`/api/apps/php/port?port=${encodeURIComponent(port)}`),
   installPHP: (options) => request('/api/apps/php/install', { method: 'POST', body: options }),
   controlPHP: (container, action) => request('/api/apps/php/control', { method: 'POST', body: { container, action } }),
 

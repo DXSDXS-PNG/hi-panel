@@ -131,6 +131,27 @@ func (m *Manager) inspectPHP(ctx context.Context, name string) (PHPRuntime, erro
 	return rt, nil
 }
 
+// NextFreePHP 从 start 开始找一个空闲的本机端口。
+func (m *Manager) NextFreePHP(start int) int {
+	if start < 1024 || start > 65000 {
+		start = 9001
+	}
+	for p := start; p <= 65535; p++ {
+		if !portOpen(p) {
+			return p
+		}
+	}
+	return start
+}
+
+// CheckPHPPort 检查端口是否可用，并给出建议端口。
+func (m *Manager) CheckPHPPort(port int) (bool, int) {
+	if port < 1024 || port > 65535 {
+		return false, 9001
+	}
+	return !portOpen(port), m.NextFreePHP(9001)
+}
+
 // StartPHPInstall 启动 PHP 镜像构建 + 容器创建任务。
 func (m *Manager) StartPHPInstall(opts PHPInstallOptions) (*Job, error) {
 	opts.Version = strings.TrimSpace(opts.Version)

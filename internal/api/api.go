@@ -132,6 +132,7 @@ func (s *Server) routes() *http.ServeMux {
 	mux.Handle("GET /api/apps/job", s.authed(s.handleAppJob))
 	mux.Handle("POST /api/apps/control", s.authed(s.handleAppControl))
 	mux.Handle("GET /api/apps/php", s.authed(s.handlePHP))
+	mux.Handle("GET /api/apps/php/port", s.authed(s.handlePHPPort))
 	mux.Handle("POST /api/apps/php/install", s.authed(s.handlePHPInstall))
 	mux.Handle("POST /api/apps/php/control", s.authed(s.handlePHPControl))
 	mux.Handle("GET /api/system/info", s.authed(s.handleSystemInfo))

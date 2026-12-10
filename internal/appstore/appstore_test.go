@@ -2,6 +2,7 @@ package appstore
 
 import (
 	"context"
+	"net"
 	"strings"
 	"testing"
 )
@@ -86,5 +87,34 @@ func TestControlPHPRejectsForeignContainer(t *testing.T) {
 	m := New()
 	if _, err := m.ControlPHP(context.Background(), "some-other-container", "stop"); err == nil {
 		t.Fatal("foreign container must be rejected")
+	}
+}
+
+func TestCheckPHPPortRange(t *testing.T) {
+	m := New()
+	for _, port := range []int{0, 80, 70000} {
+		available, suggested := m.CheckPHPPort(port)
+		if available {
+			t.Errorf("invalid port %d reported available", port)
+		}
+		if suggested < 1024 || suggested > 65535 {
+			t.Errorf("suggested port out of range: %d", suggested)
+		}
+	}
+}
+
+func TestNextFreePHPSkipsBusyPort(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	busy := ln.Addr().(*net.TCPAddr).Port
+	if busy < 1024 {
+		t.Skip("ephemeral port below 1024")
+	}
+	m := New()
+	if got := m.NextFreePHP(busy); got == busy {
+		t.Fatalf("busy port %d was suggested", busy)
 	}
 }

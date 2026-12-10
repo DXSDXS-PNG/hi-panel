@@ -2,6 +2,7 @@ package api
 
 import (
 	"net/http"
+	"strconv"
 	"strings"
 
 	"hellopanel/internal/appstore"
@@ -81,7 +82,14 @@ func (s *Server) handlePHP(w http.ResponseWriter, r *http.Request) {
 		"extensions": appstore.PHPExtensions,
 		"runtimes":   runtimes,
 		"docker":     docker,
+		"next_port":  s.Apps.NextFreePHP(9001),
 	})
+}
+
+func (s *Server) handlePHPPort(w http.ResponseWriter, r *http.Request) {
+	port, _ := strconv.Atoi(strings.TrimSpace(r.URL.Query().Get("port")))
+	available, suggested := s.Apps.CheckPHPPort(port)
+	ok(w, map[string]any{"port": port, "available": available, "suggested": suggested})
 }
 
 func (s *Server) handlePHPInstall(w http.ResponseWriter, r *http.Request) {
@@ -94,7 +102,11 @@ func (s *Server) handlePHPInstall(w http.ResponseWriter, r *http.Request) {
 	cur := s.current(r)
 	s.auditWrite(cur.user.Username, "php_install", req.Version, r, err)
 	if err != nil {
-		fail(w, http.StatusBadRequest, CodeCommand, err.Error())
+		data := map[string]any{}
+		if strings.Contains(err.Error(), "已被占用") {
+			data["suggested_port"] = s.Apps.NextFreePHP(req.Port)
+		}
+		failData(w, http.StatusBadRequest, CodeCommand, err.Error(), data)
 		return
 	}
 	okMsg(w, "PHP 安装任务已开始", map[string]any{"job_id": job.ID})
