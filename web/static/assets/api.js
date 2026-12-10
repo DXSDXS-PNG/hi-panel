@@ -139,6 +139,10 @@ export const api = {
 
   apps: () => request('/api/apps'),
   activeTasks: () => request('/api/apps/active'),
+  dbApps: () => request('/api/apps/db'),
+  dbPort: (port) => request(`/api/apps/db/port?port=${encodeURIComponent(port)}`),
+  installDB: (options) => request('/api/apps/db/install', { method: 'POST', body: options }),
+  controlDB: (container, action) => request('/api/apps/db/control', { method: 'POST', body: { container, action } }),
   installApp: (id) => request('/api/apps/install', { method: 'POST', body: { id } }),
   appJob: (id) => request(`/api/apps/job?id=${encodeURIComponent(id)}`),
   controlApp: (id, action) => request('/api/apps/control', { method: 'POST', body: { id, action } }),

@@ -129,6 +129,10 @@ func (s *Server) routes() *http.ServeMux {
 	// 应用商店（运行环境）
 	mux.Handle("GET /api/apps", s.authed(s.handleApps))
 	mux.Handle("GET /api/apps/active", s.authed(s.handleAppsActive))
+	mux.Handle("GET /api/apps/db", s.authed(s.handleDB))
+	mux.Handle("GET /api/apps/db/port", s.authed(s.handleDBPort))
+	mux.Handle("POST /api/apps/db/install", s.authed(s.handleDBInstall))
+	mux.Handle("POST /api/apps/db/control", s.authed(s.handleDBControl))
 	mux.Handle("POST /api/apps/install", s.authed(s.handleAppInstall))
 	mux.Handle("GET /api/apps/job", s.authed(s.handleAppJob))
 	mux.Handle("POST /api/apps/control", s.authed(s.handleAppControl))

@@ -8,6 +8,8 @@ import {
 let data = null;
 let phpData = null;
 let phpManager = null;
+let dbData = null;
+let dbManager = null;
 
 export async function render(root) {
   root.innerHTML = `
@@ -135,7 +137,7 @@ function appCard(app) {
   }
   const action = app.id === 'php'
     ? `<button class="btn btn-ghost btn-sm" data-php-manage>${icon('settings', 13)} 管理</button>`
-    : app.id === 'mariadb' && installed
+    : app.id === 'mariadb'
       ? `<button class="btn btn-ghost btn-sm" data-db-manage>${icon('settings', 13)} 管理</button>`
       : installed
         ? (controls.join('') || '')
@@ -176,31 +178,34 @@ function renderPHPManagerHTML() {
   </table></div>`;
 }
 
-function openDBManager() {
+async function openDBManager() {
   const app = (data?.apps || []).find((a) => a.id === 'mariadb');
   if (!app) return;
+  try {
+    dbData = await api.dbApps();
+  } catch {
+    dbData = null;
+  }
   const body = document.createElement('div');
-  body.innerHTML = `
-    <dl class="kv">
-      <dt>状态</dt><dd>${statusBadge(app)}</dd>
-      <dt>版本</dt><dd>${esc(app.version || '—')}</dd>
-      <dt>端口</dt><dd>${app.port || '—'}</dd>
-      ${app.unit ? `<dt>服务</dt><dd><code>${esc(app.unit)}</code></dd>` : ''}
-    </dl>
-    <div class="actions" style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap">
-      ${app.can_control ? `<button class="btn btn-ghost btn-sm" data-db-action="${app.status === 'running' ? 'stop' : 'start'}">${icon(app.status === 'running' ? 'pause' : 'play', 13)} ${app.status === 'running' ? '停止' : '启动'}</button>` : ''}
-      ${app.can_control && app.status === 'running' ? `<button class="btn btn-ghost btn-sm" data-db-action="restart">${icon('refresh', 13)} 重启</button>` : ''}
-      <button class="btn btn-ghost btn-sm" data-db-terminal>${icon('terminal', 13)} 终端</button>
-    </div>`;
+  body.innerHTML = dbManagerHtml(app);
   const m = modal({
     title: 'MariaDB / MySQL',
+    size: 'wide',
     body,
-    footer: [{ label: '关闭', variant: 'btn-ghost' }],
+    footer: [
+      { label: '安装数据库', variant: 'btn-primary', icon: 'download', onClick: () => { m.close(); openDBInstall(); } },
+      { label: '关闭', variant: 'btn-ghost' },
+    ],
+    onClose: () => { dbManager = null; },
   });
-  body.querySelectorAll('[data-db-action]').forEach((b) => {
+  dbManager = { body };
+  body.querySelectorAll('[data-db-runtime]').forEach((b) => {
+    b.addEventListener('click', () => controlDBManager(b.dataset.dbRuntime, b.dataset.action));
+  });
+  body.querySelectorAll('[data-system-db]').forEach((b) => {
     b.addEventListener('click', () => {
       m.close();
-      control('mariadb', b.dataset.dbAction);
+      control('mariadb', b.dataset.systemDb);
     });
   });
   body.querySelector('[data-db-terminal]')?.addEventListener('click', () => {
@@ -208,6 +213,196 @@ function openDBManager() {
     location.hash = '#/terminal';
   });
 }
+
+function dbManagerHtml(app) {
+  const docker = dbData?.docker;
+  const runtimes = dbData?.runtimes || [];
+  const rows = runtimes.map((rt) => `<tr>
+    <td><strong>${esc(rt.type === 'mariadb' ? 'MariaDB' : 'MySQL')} ${esc(rt.version)}</strong></td>
+    <td class="mono tiny">${esc(rt.addr)}</td>
+    <td class="hide-sm tiny mono">${esc(rt.container)}</td>
+    <td>${rt.status === 'running' ? badge('运行中', 'green', true) : badge('已停止', 'amber')}</td>
+    <td><div class="actions">
+      <button class="btn btn-ghost btn-sm" data-db-runtime="${esc(rt.container)}" data-action="${rt.status === 'running' ? 'stop' : 'start'}">${icon(rt.status === 'running' ? 'pause' : 'play', 13)} ${rt.status === 'running' ? '停止' : '启动'}</button>
+      <button class="btn-icon danger" data-db-runtime="${esc(rt.container)}" data-action="remove" title="删除容器">${icon('trash', 15)}</button>
+    </div></td>
+  </tr>`).join('');
+  return `
+    <dl class="kv">
+      <dt>系统服务</dt><dd>${statusBadge(app)}</dd>
+      <dt>版本</dt><dd>${esc(app.version || '—')}</dd>
+      <dt>端口</dt><dd>${app.port || '—'}</dd>
+    </dl>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+      ${app.can_control ? `<button class="btn btn-ghost btn-sm" data-system-db="${app.status === 'running' ? 'stop' : 'start'}">${icon(app.status === 'running' ? 'pause' : 'play', 13)} ${app.status === 'running' ? '停止' : '启动'}</button>` : ''}
+      ${app.can_control && app.status === 'running' ? `<button class="btn btn-ghost btn-sm" data-system-db="restart">${icon('refresh', 13)} 重启</button>` : ''}
+      <button class="btn btn-ghost btn-sm" data-db-terminal>${icon('terminal', 13)} 终端</button>
+    </div>
+    <div style="margin-top:18px;padding-top:14px;border-top:1px solid var(--line)">
+      <div style="display:flex;align-items:center;gap:8px"><strong>Docker 数据库</strong></div>
+      ${!docker?.available ? notice('warn', esc(docker?.message || 'Docker 不可用')) : runtimes.length
+        ? `<div class="table-wrap" style="margin-top:10px"><table class="table">
+            <thead><tr><th>版本</th><th>地址</th><th class="hide-sm">容器</th><th>状态</th><th></th></tr></thead>
+            <tbody>${rows}</tbody></table></div>`
+        : `<div class="empty" style="padding:22px"><div class="ico">${icon('database', 22)}</div><h4>还没有 Docker 数据库</h4></div>`}
+    </div>`;
+}
+
+async function controlDBManager(container, action) {
+  if (action === 'remove') {
+    const ok = await confirmDialog({
+      title: '删除数据库',
+      message: `确认删除容器 ${container}？数据目录会保留。`,
+      confirmText: '删除',
+      danger: true,
+    });
+    if (!ok) return;
+  }
+  try {
+    await api.controlDB(container, action);
+    toast(action === 'remove' ? '数据库容器已删除' : '操作成功');
+    await load();
+    if (dbManager) {
+      dbManager = null;
+      openDBManager();
+    }
+  } catch (err) {
+    toast(err.message, 'error');
+  }
+}
+
+async function openDBInstall() {
+  if (!dbData) {
+    try { dbData = await api.dbApps(); } catch { /* ignore */ }
+  }
+  const docker = dbData?.docker;
+  if (!docker?.available) {
+    toast(docker?.message || 'Docker 不可用', 'warn');
+    return;
+  }
+  const images = dbData?.images || [];
+  const types = [...new Set(images.map((i) => i.type))];
+  const defaultPort = Number(dbData?.next_port) || 3306;
+  const body = document.createElement('div');
+  body.innerHTML = `
+    <div class="form-grid">
+      <label class="field"><span class="label">数据库类型</span>
+        <select class="select" id="db-type">
+          ${types.map((t) => `<option value="${esc(t)}">${t === 'mariadb' ? 'MariaDB' : 'MySQL'}</option>`).join('')}
+        </select>
+      </label>
+      <label class="field"><span class="label">版本</span>
+        <select class="select" id="db-version"></select>
+      </label>
+      <label class="field"><span class="label">本机端口</span>
+        <input class="input mono" id="db-port" type="number" min="1024" max="65535" value="${defaultPort}" />
+        <div class="tiny muted" id="db-port-state"></div>
+      </label>
+      <label class="field"><span class="label">root 密码</span>
+        <div style="display:flex;gap:8px">
+          <input class="input mono" id="db-password" value="${esc(randomDBPassword())}" />
+          <button class="btn btn-ghost btn-sm" type="button" id="db-password-gen">${icon('refresh', 13)}</button>
+        </div>
+      </label>
+      <pre class="log-view span-2" id="db-build-log" style="max-height:260px;margin:0">等待开始…</pre>
+    </div>`;
+  const typeSel = body.querySelector('#db-type');
+  const versionSel = body.querySelector('#db-version');
+  const portInput = body.querySelector('#db-port');
+  const portState = body.querySelector('#db-port-state');
+  const log = body.querySelector('#db-build-log');
+  const fillVersions = () => {
+    const list = images.filter((i) => i.type === typeSel.value);
+    versionSel.innerHTML = list.map((i) => `<option value="${esc(i.version)}">${esc(i.version)}</option>`).join('');
+    if (list.some((i) => i.version === '10.11')) versionSel.value = '10.11';
+    else if (list.some((i) => i.version === '8.0')) versionSel.value = '8.0';
+  };
+  fillVersions();
+  typeSel.addEventListener('change', fillVersions);
+  body.querySelector('#db-password-gen').addEventListener('click', () => {
+    body.querySelector('#db-password').value = randomDBPassword();
+  });
+  const checkPort = async () => {
+    const p = Number(portInput.value);
+    if (!p || p < 1024 || p > 65535) return;
+    try {
+      const res = await api.dbPort(p);
+      if (res.available) {
+        portState.textContent = '端口可用';
+        return;
+      }
+      portInput.value = res.suggested;
+      portState.textContent = `端口 ${p} 被占用，已改为 ${res.suggested}`;
+    } catch (err) {
+      portState.textContent = err.message;
+    }
+  };
+  portInput.addEventListener('change', checkPort);
+  checkPort();
+  const m = modal({
+    title: '安装数据库',
+    size: 'wide',
+    body,
+    footer: [
+      { label: '取消', variant: 'btn-ghost' },
+      {
+        label: '开始安装', variant: 'btn-primary', icon: 'download',
+        onClick: async () => {
+          const port = Number(portInput.value);
+          const password = body.querySelector('#db-password').value;
+          if (!port || port < 1024 || port > 65535) {
+            toast('端口必须在 1024–65535 之间', 'warn');
+            return false;
+          }
+          if (password.length < 8) {
+            toast('root 密码至少 8 位', 'warn');
+            return false;
+          }
+          try {
+            log.textContent = '正在创建数据库安装任务…';
+            const res = await api.installDB({ type: typeSel.value, version: versionSel.value, port, root_password: password });
+            const jobId = res.job_id;
+            for (;;) {
+              await sleep(2000);
+              const job = await api.appJob(jobId);
+              log.textContent = job.log || '安装中…';
+              log.scrollTop = log.scrollHeight;
+              if (job.status !== 'running') {
+                if (job.status === 'success') {
+                  toast(`${typeSel.value === 'mariadb' ? 'MariaDB' : 'MySQL'} ${versionSel.value} 安装完成`);
+                  await load();
+                  m.close();
+                  openDBManager();
+                } else {
+                  toast('数据库安装失败，请查看日志', 'error');
+                }
+                break;
+              }
+            }
+          } catch (err) {
+            if (err.data?.suggested_port) {
+              portInput.value = err.data.suggested_port;
+              portState.textContent = `端口被占用，已改为 ${err.data.suggested_port}`;
+            }
+            log.textContent += `\n\n安装失败：${err.message}`;
+            toast(err.message, 'error');
+          }
+          return false;
+        },
+      },
+    ],
+  });
+}
+
+function randomDBPassword() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
+  let out = 'Hp';
+  const arr = new Uint32Array(20);
+  crypto.getRandomValues(arr);
+  for (const v of arr) out += chars[v % chars.length];
+  return out;
+}
+
 
 async function openPHPManager() {
   const body = document.createElement('div');
