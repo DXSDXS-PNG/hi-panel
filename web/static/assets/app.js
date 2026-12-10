@@ -140,7 +140,7 @@ function renderLogin() {
         <div class="auth-error" id="login-error"></div>
         <label class="field">
           <span class="label">用户名</span>
-          <input class="input" name="username" value="admin" autocomplete="username" required />
+          <input class="input" name="username" autocomplete="username" required />
         </label>
         <label class="field">
           <span class="label">密码</span>
@@ -156,7 +156,6 @@ function renderLogin() {
         <button class="btn btn-primary btn-lg btn-block" type="submit" id="login-submit">登录面板</button>
       </form>
       <p class="auth-tip">忘记密码：<code>hello-panel reset-password</code></p>
-      <p class="auth-tip center">${esc(state.meta?.hostname || '')} · v${esc(state.meta?.version || '')}</p>
     </div>`,
   );
 
@@ -211,7 +210,7 @@ function renderSetup() {
         <div class="auth-error" id="setup-error"></div>
         <label class="field">
           <span class="label">管理员用户名</span>
-          <input class="input" name="username" placeholder="admin" pattern="[a-zA-Z][a-zA-Z0-9_]{2,31}" required />
+          <input class="input" name="username" pattern="[a-zA-Z][a-zA-Z0-9_]{2,31}" required />
         </label>
         <label class="field">
           <span class="label">设置密码</span>
