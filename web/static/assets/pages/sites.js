@@ -155,8 +155,7 @@ export async function render(root, ctx) {
     body.style.display = 'grid';
     body.style.gap = '14px';
     body.innerHTML = `
-      ${noticeHtml('warn', `将删除 <strong>${esc(site.domain)}</strong> 的 Nginx 配置，网站会立即无法访问。`)}
-      <label class="checkbox"><input type="checkbox" id="del-root" /> 同时删除网站目录 ${esc(site.root_path)}（不可恢复）</label>
+      <label class="checkbox"><input type="checkbox" id="del-root" /> 同时删除网站目录 ${esc(site.root_path)}</label>
       <label class="field"><span class="label">请输入域名 <code>${esc(site.domain)}</code> 确认</span>
         <input class="input" id="del-confirm" autocomplete="off" /></label>`;
     const m = modal({

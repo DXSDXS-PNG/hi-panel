@@ -271,7 +271,7 @@ async function controlDBManager(container, action) {
   if (action === 'remove') {
     const ok = await confirmDialog({
       title: '删除数据库',
-      message: `确认删除容器 ${container}？数据目录会保留。`,
+      message: `确认删除容器 ${container}？`,
       confirmText: '删除',
       danger: true,
     });
@@ -458,7 +458,7 @@ async function controlPHP(container, action, fromManager = false) {
   if (action === 'remove') {
     const ok = await confirmDialog({
       title: '删除 PHP 运行时',
-      message: `确认删除容器 ${container}？使用它的网站会无法访问。`,
+      message: `确认删除容器 ${container}？`,
       confirmText: '删除',
       danger: true,
     });

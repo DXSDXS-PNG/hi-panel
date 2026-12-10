@@ -206,7 +206,6 @@ export async function render(root, ctx) {
     const ok = await confirmDialog({
       title: '结束进程',
       message: `确定结束进程 ${btn.dataset.name}（PID ${pid}）吗？`,
-      detail: '进程会被终止，未保存的数据可能丢失。如果是网站服务，请优先使用「系统服务」里的停止/重启。',
       confirmText: '结束进程',
     });
     if (!ok) return;
@@ -286,7 +285,6 @@ export async function render(root, ctx) {
     const ok = await confirmDialog({
       title: '删除容器',
       message: `确定删除容器「${name}」吗？`,
-      detail: '容器会被强制停止并删除，容器内的数据（未挂载卷）将丢失。',
       confirmText: '删除',
       requireText: '删除',
     });

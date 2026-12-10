@@ -187,7 +187,7 @@ export async function render(root, ctx) {
   async function deleteTask(id, name) {
     const ok = await confirmDialog({
       title: '删除计划任务',
-      message: `确定删除「${name}」吗？删除后服务器不会再按这个时间执行。`,
+      message: `确定删除「${name}」吗？`,
       confirmText: '删除',
     });
     if (!ok) return;

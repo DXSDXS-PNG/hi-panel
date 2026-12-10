@@ -294,7 +294,7 @@ export async function render(root, ctx) {
     body.querySelector('[data-cert-delete]')?.addEventListener('click', async () => {
       const ok = await confirmDialog({
         title: '删除证书记录',
-        message: `确认删除 ${domain} 的证书记录？证书文件会保留。`,
+        message: `确认删除 ${domain} 的证书记录？`,
         confirmText: '删除',
         danger: true,
       });

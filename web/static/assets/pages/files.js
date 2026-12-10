@@ -397,7 +397,6 @@ export async function render(root, ctx) {
     const ok = await confirmDialog({
       title: '删除文件',
       message: list.length === 1 ? `确定删除「${list[0].name}」吗？` : `确定删除选中的 ${list.length} 项吗？`,
-      detail: '删除后无法恢复。目录会连同内部所有文件一起删除。',
       confirmText: '删除',
       requireText: '删除',
     });
