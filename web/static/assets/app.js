@@ -117,6 +117,7 @@ function authArt() {
         <img src="/assets/img/logo.svg" alt="" />
         <div>
           <strong>你好面板</strong>
+          <div class="brand-sub">Linux.Hi.Cn</div>
         </div>
       </div>
     </div>`;
@@ -316,7 +317,7 @@ function renderShell() {
           <img src="/assets/img/logo.svg" alt="" />
           <div>
             <div class="brand-name">${esc(state.meta?.panel_name || '你好面板')}</div>
-            <div class="brand-sub">HELLO PANEL</div>
+            <div class="brand-sub">Linux.Hi.Cn</div>
           </div>
           <div class="brand-progress" id="brand-progress" hidden title="任务进度">
             <svg viewBox="0 0 36 36" aria-hidden="true">
