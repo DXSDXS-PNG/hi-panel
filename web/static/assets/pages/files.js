@@ -2,6 +2,9 @@
 
 import { api } from '../api.js';
 import {
+  createTask, updateTask, finishTask, listTasks, subscribeTasks,
+} from '../tasks.js';
+import {
   esc, icon, fmtBytes, fmtDate, toast, modal, confirmDialog, promptDialog,
   dropdown, emptyState, fileIcon,
 } from '../ui.js';
@@ -490,32 +493,74 @@ export async function render(root, ctx) {
           label: `上传 ${files.length} 个文件`, variant: 'btn-primary', icon: 'upload',
           onClick: () => {
             m.close();
-            uploadFiles(files);
+            startUpload(files);
           },
         },
       ],
     });
   }
 
-  async function uploadFiles(files) {
+  function startUpload(files) {
     if (!files.length) return;
-    for (const f of files) {
-      if (maxUpload && f.size > maxUpload) {
-        toast(`「${f.name}」超过单文件上限 ${fmtBytes(maxUpload)}`, 'error');
-        return;
-      }
+    const taskId = createTask({
+      title: `上传到 ${cwd || '/'}`,
+      detail: `${files.length} 个文件`,
+    });
+    const body = document.createElement('div');
+    body.innerHTML = `
+      <div class="tiny muted" id="upload-meta">准备上传 ${files.length} 个文件</div>
+      <div class="meter" style="margin:10px 0"><span id="upload-bar" style="width:0%"></span></div>
+      <pre class="log-view" id="upload-log" style="max-height:220px;margin:0"></pre>`;
+    let unsub = null;
+    const m = modal({
+      title: '上传文件',
+      body,
+      footer: [{ label: '关闭', variant: 'btn-ghost' }],
+      onClose: () => { if (unsub) unsub(); },
+    });
+    const meta = body.querySelector('#upload-meta');
+    const bar = body.querySelector('#upload-bar');
+    const log = body.querySelector('#upload-log');
+    const sync = () => {
+      const t = listTasks().find((x) => x.id === taskId);
+      if (!t) return;
+      bar.style.width = `${Math.max(0, Math.min(100, t.progress || 0))}%`;
+      meta.textContent = t.status === 'success' ? '上传完成' : t.status === 'failed' ? '上传失败' : `${t.progress || 0}%`;
+      log.textContent = t.log || '';
+      log.scrollTop = log.scrollHeight;
+    };
+    unsub = subscribeTasks(sync);
+    sync();
+    uploadFiles(files, taskId);
+  }
+
+  async function uploadFiles(files, taskId) {
+    if (!files.length) return;
+    const tooBig = files.find((f) => maxUpload && f.size > maxUpload);
+    if (tooBig) {
+      finishTask(taskId, 'failed', `「${tooBig.name}」超过单文件上限 ${fmtBytes(maxUpload)}`);
+      toast(`「${tooBig.name}」超过单文件上限 ${fmtBytes(maxUpload)}`, 'error');
+      return;
     }
-    const countEl = document.getElementById('files-count');
     try {
       for (let i = 0; i < files.length; i++) {
         const file = files[i];
+        updateTask(taskId, {
+          progress: Math.round((i / files.length) * 100),
+          log: `正在上传 ${i + 1}/${files.length}：${file.name}`,
+        });
         await api.upload(cwd, file, (p) => {
-          countEl.textContent = `正在上传 ${i + 1}/${files.length}：${file.name} ${Math.round(p * 100)}%`;
+          updateTask(taskId, {
+            progress: Math.round(((i + p) / files.length) * 100),
+            log: `正在上传 ${i + 1}/${files.length}：${file.name} ${Math.round(p * 100)}%`,
+          });
         });
       }
+      finishTask(taskId, 'success', `已上传 ${files.length} 个文件`);
       toast(`已上传 ${files.length} 个文件`);
       load(cwd);
     } catch (err) {
+      finishTask(taskId, 'failed', err.message);
       toast(err.message, 'error');
       load(cwd);
     }

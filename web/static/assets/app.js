@@ -5,6 +5,7 @@ import {
   esc, icon, toast, modal, dropdown,
 } from './ui.js';
 import { readCookie } from './api.js';
+import { listTasks, subscribeTasks } from './tasks.js';
 import * as overviewPage from './pages/overview.js';
 import * as filesPage from './pages/files.js';
 import * as sitesPage from './pages/sites.js';
@@ -42,6 +43,8 @@ let cleanups = [];
 let shellEl = null;
 let hashBound = false;
 let taskTimer = null;
+let tasksBound = false;
+let lastActiveJobs = [];
 
 function pageByKey(key) {
   return PAGES.find((p) => p.key === key) || PAGES[0];
@@ -389,14 +392,24 @@ function stopTaskPolling() {
 
 function startTaskPolling() {
   stopTaskPolling();
+  if (!tasksBound) {
+    tasksBound = true;
+    subscribeTasks(() => refreshTaskRing());
+  }
   const tick = async () => {
     try {
       const data = await api.activeTasks();
-      renderBrandProgress(data.jobs || []);
+      lastActiveJobs = data.jobs || [];
+      refreshTaskRing();
     } catch { /* 忽略轮询失败 */ }
   };
   tick();
   taskTimer = setInterval(tick, 2000);
+}
+
+function refreshTaskRing() {
+  const local = listTasks().filter((t) => t.status === 'running');
+  renderBrandProgress([...lastActiveJobs, ...local]);
 }
 
 function renderBrandProgress(jobs) {
@@ -421,6 +434,7 @@ async function openTaskProgress() {
   const body = document.createElement('div');
   body.innerHTML = '<div id="task-progress-list"></div>';
   const known = new Map();
+  for (const task of listTasks()) known.set(task.id, task);
   let timer = null;
   const m = modal({
     title: '任务进度',
@@ -455,10 +469,11 @@ async function openTaskProgress() {
   };
   const refresh = async () => {
     try {
+      for (const task of listTasks()) known.set(task.id, task);
       const active = await api.activeTasks();
       const ids = new Set((active.jobs || []).map((j) => j.id));
       for (const id of [...known.keys()]) {
-        if (!ids.has(id) && known.get(id)?.status === 'running') {
+        if (!ids.has(id) && known.get(id)?.status === 'running' && !known.get(id)?.local) {
           const job = await api.appJob(id);
           if (job) known.set(id, job);
         }
