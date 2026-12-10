@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
@@ -57,6 +58,7 @@ type Site struct {
 	Custom     string    `json:"custom,omitempty"`   // 用户自定义 Nginx 指令
 	SSL        bool      `json:"ssl"`
 	Enabled    bool      `json:"enabled"`
+	Imported   bool      `json:"imported,omitempty"` // 从已有 Nginx 配置导入，只读，面板不改写原文件
 	Remark     string    `json:"remark,omitempty"`
 	CreatedAt  time.Time `json:"created_at"`
 }
@@ -142,6 +144,13 @@ func Open(path string) (*Store, error) {
 	}
 	if s.st.Settings.InstalledAt.IsZero() {
 		s.st.Settings.InstalledAt = time.Now()
+	}
+	// 兼容旧数据：早期导入的站点没有 imported 字段，按备注补成只读，
+	// 避免面板后续改写这些外部 Nginx 配置。
+	for i := range s.st.Sites {
+		if strings.Contains(s.st.Sites[i].Remark, "从已有配置导入") {
+			s.st.Sites[i].Imported = true
+		}
 	}
 	return s, nil
 }

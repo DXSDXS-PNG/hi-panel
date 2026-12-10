@@ -317,7 +317,7 @@ func acmeHint(output string) string {
 	case strings.Contains(low, "timeout"), strings.Contains(low, "connection refused"):
 		return "CA 无法访问你的网站。请检查：① 安全组是否放行 80 端口 ② 网站是否能正常打开 ③ 域名解析是否生效"
 	case strings.Contains(low, "too many"), strings.Contains(low, "rate limit"):
-		return "CA 申请过于频繁被限流，请 24 小时后再试（面板已限制同一域名 24 小时内只能申请一次）"
+		return "CA 申请过于频繁被限流。Let's Encrypt 同一组域名每周最多 5 张重复证书，请稍后再试或换一个域名"
 	case strings.Contains(low, "unauthorized"), strings.Contains(low, "invalid response"):
 		return "验证文件无法访问。请确认网站根目录正确、80 端口未拦截，并且没有开启强制 HTTPS 跳转"
 	case strings.Contains(low, "port 80"), strings.Contains(low, "cannot listen"):

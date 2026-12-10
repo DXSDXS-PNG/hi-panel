@@ -36,7 +36,7 @@ export async function render(root, ctx) {
             <dt>证书类型</dt><dd>免费 DV（域名验证）证书，由 Let's Encrypt / ZeroSSL 等公共 CA 签发，适合个人网站和小型项目。</dd>
             <dt>有效期</dt><dd>90 天，面板会在到期前 30 天自动续签；续签失败会在此页和首页提醒。</dd>
             <dt>申请条件</dt><dd>域名已解析到本机公网 IP，80 端口可从外网访问。内网或未备案域名无法通过 HTTP-01 验证。</dd>
-            <dt>频率限制</dt><dd>同一域名 24 小时内只允许申请一次，避免触发 CA 限流。</dd>
+            <dt>频率限制</dt><dd>同一域名不会强制 24 小时限制；面板只阻止并发申请。证书仍有效时重复签发会消耗 CA 配额（Let's Encrypt 同一组域名每周最多 5 张重复证书），请确认后再操作。</dd>
             <dt>不承诺</dt><dd>免费证书不提供企业级身份认证或赔付保障；如业务需要，请购买商业证书。</dd>
           </dl>
         </div>
@@ -112,7 +112,7 @@ export async function render(root, ctx) {
   function buildRows() {
     const map = new Map();
     for (const d of data.domains || []) {
-      map.set(d.domain, { domain: d.domain, root: d.root, site: true, cert: null });
+      map.set(d.domain, { domain: d.domain, root: d.root, site: true, cert: null, imported: !!d.imported });
     }
     for (const c of data.certs || []) {
       const row = map.get(c.domain) || { domain: c.domain, root: '', site: false, cert: null };
@@ -138,8 +138,9 @@ export async function render(root, ctx) {
       else status = badge('有效', 'green');
       if (!c.installed) status = badge('文件缺失', 'red');
     }
+    if (row.imported) status = badge('导入（只读）', 'gray');
     const actions = [];
-    if (row.site) {
+    if (row.site && !row.imported) {
       if (c) actions.push(`<button class="btn btn-ghost btn-sm" data-renew="${esc(row.domain)}">${icon('refresh', 13)} 续签</button>`);
       else actions.push(`<button class="btn btn-primary btn-sm" data-issue-domain="${esc(row.domain)}">${icon('shield', 13)} 申请</button>`);
       actions.push(`<button class="btn-icon" data-check="${esc(row.domain)}" title="检查域名解析">${icon('search', 15)}</button>`);
@@ -164,9 +165,9 @@ export async function render(root, ctx) {
       toast('证书模块当前不可用，请先安装 acme.sh', 'warn');
       return;
     }
-    const domains = (data.domains || []).filter((d) => d.enabled !== false);
+    const domains = (data.domains || []).filter((d) => d.enabled !== false && !d.imported);
     if (!domains.length) {
-      toast('请先到「网站」创建并启用一个站点', 'warn');
+      toast('没有可由面板管理的站点。导入的站点是只读的，请先在本面板新建站点', 'warn');
       return;
     }
     const body = document.createElement('div');
@@ -179,6 +180,7 @@ export async function render(root, ctx) {
           ${domains.map((d) => `<option value="${esc(d.domain)}">${esc(d.domain)}</option>`).join('')}
         </select>
       </label>
+      <div id="iss-warn"></div>
       <label class="field"><span class="label">验证方式</span>
         <select class="select" id="iss-method">
           <option value="http01">HTTP-01（推荐：自动写入网站目录验证）</option>
@@ -198,13 +200,23 @@ export async function render(root, ctx) {
       <div id="iss-log" class="hidden"><pre class="log-view" style="max-height:220px"></pre></div>`;
     const sel = body.querySelector('#iss-domain');
     const rootInput = body.querySelector('#iss-root');
+    const warnBox = body.querySelector('#iss-warn');
     const syncRoot = () => {
       const d = domains.find((x) => x.domain === sel.value);
       rootInput.value = d?.root || '';
     };
-    sel.addEventListener('change', syncRoot);
+    const syncWarn = () => {
+      const c = (data.certs || []).find((x) => x.domain === sel.value);
+      if (c && c.days_left > 30) {
+        warnBox.innerHTML = notice('warn', `该域名已有证书，剩余 ${c.days_left} 天。重新申请会消耗 CA 配额，Let's Encrypt 同一组域名每周最多 5 张重复证书。`);
+      } else {
+        warnBox.innerHTML = '';
+      }
+    };
+    sel.addEventListener('change', () => { syncRoot(); syncWarn(); });
     if (presetDomain) sel.value = presetDomain;
     syncRoot();
+    syncWarn();
 
     const m = modal({
       title: '申请免费证书',

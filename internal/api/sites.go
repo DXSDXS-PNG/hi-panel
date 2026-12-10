@@ -174,6 +174,10 @@ func (s *Server) handleSiteUpdate(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, CodeNotFound, "站点不存在")
 		return
 	}
+	if site.Imported {
+		fail(w, http.StatusConflict, CodeConflict, "该站点是从已有 Nginx 配置导入的，面板不会改写原文件；请先在原面板/手动编辑配置，或删除记录后在本面板新建站点")
+		return
+	}
 	if req.RootPath == "" {
 		req.RootPath = site.RootPath
 	}
@@ -246,6 +250,22 @@ func (s *Server) handleSiteDelete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	cur := s.current(r)
+	if site.Imported {
+		// 导入的站点只从面板移除记录，绝不动原 Nginx 配置和网站目录。
+		_ = s.Store.Update(func(st *store.State) error {
+			kept := st.Sites[:0]
+			for _, v := range st.Sites {
+				if v.Domain != req.Domain {
+					kept = append(kept, v)
+				}
+			}
+			st.Sites = kept
+			return nil
+		})
+		s.auditWrite(cur.user.Username, "site_import_remove", req.Domain, r, nil)
+		okMsg(w, "已从面板移除记录，原 Nginx 配置和网站目录未改动", nil)
+		return
+	}
 	err := s.Sites.Delete(req.Domain, req.RemoveRoot, site.RootPath)
 	s.auditWrite(cur.user.Username, "site_delete", req.Domain, r, err)
 	if err != nil {
@@ -274,6 +294,23 @@ func (s *Server) handleSiteToggle(w http.ResponseWriter, r *http.Request) {
 	var req toggleSiteReq
 	if err := decodeJSON(w, r, &req); err != nil {
 		failErr(w, http.StatusBadRequest, err)
+		return
+	}
+	var site store.Site
+	found := false
+	_ = s.Store.View(func(st *store.State) error {
+		if v := store.FindSite(st, req.Domain); v != nil {
+			site = *v
+			found = true
+		}
+		return nil
+	})
+	if !found {
+		fail(w, http.StatusNotFound, CodeNotFound, "站点不存在")
+		return
+	}
+	if site.Imported {
+		fail(w, http.StatusConflict, CodeConflict, "该站点是从已有 Nginx 配置导入的，面板不会改写原文件；请在原面板中启停")
 		return
 	}
 	cur := s.current(r)
@@ -322,6 +359,17 @@ func (s *Server) handleSiteConfigSave(w http.ResponseWriter, r *http.Request) {
 	}
 	if len(req.Content) > 256<<10 {
 		fail(w, http.StatusBadRequest, CodeBadRequest, "配置内容过大")
+		return
+	}
+	var imported bool
+	_ = s.Store.View(func(st *store.State) error {
+		if v := store.FindSite(st, req.Domain); v != nil {
+			imported = v.Imported
+		}
+		return nil
+	})
+	if imported {
+		fail(w, http.StatusConflict, CodeConflict, "该站点是从已有 Nginx 配置导入的，面板不会改写原文件；请直接编辑服务器上的原配置")
 		return
 	}
 	cur := s.current(r)
@@ -401,7 +449,7 @@ func (s *Server) handleSiteImport(w http.ResponseWriter, r *http.Request) {
 	site := store.Site{
 		ID: randID(), Domain: req.Domain, RootPath: root, ConfPath: conf,
 		Type: "static", Template: "default", Enabled: s.Sites.IsEnabled(req.Domain),
-		CreatedAt: time.Now(), Remark: "从已有配置导入",
+		Imported: true, CreatedAt: time.Now(), Remark: "从已有配置导入（只读）",
 	}
 	err := s.Store.Update(func(st *store.State) error {
 		if store.FindSite(st, req.Domain) != nil {

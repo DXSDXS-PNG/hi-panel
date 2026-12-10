@@ -103,6 +103,7 @@ export async function render(root, ctx) {
       site.ssl ? badge('HTTPS', 'blue') : badge('未启用 SSL', 'amber'),
       site.type === 'php' ? badge(`PHP ${site.php_version || ''}`.trim(), 'gray') : '',
       site.type === 'proxy' ? badge('反向代理', 'gray') : '',
+      site.imported ? badge('导入（只读）', 'gray') : '',
       site.config_exists ? '' : badge('配置缺失', 'red'),
     ].filter(Boolean).join('');
     return `<div class="card site-card">
@@ -118,9 +119,11 @@ export async function render(root, ctx) {
         ${badges}
         ${site.cert_days >= 0 ? `<span class="tiny ${site.cert_days < 7 ? 'warn-text' : 'muted'}">证书 ${site.cert_days} 天</span>` : ''}
         <span class="right">
-          <button class="btn btn-ghost btn-sm" data-manage="${esc(site.domain)}">${icon('settings', 14)} 管理</button>
-          <button class="btn-icon" data-toggle="${esc(site.domain)}" title="${site.enabled ? '停用' : '启用'}">${icon(site.enabled ? 'pause' : 'play', 15)}</button>
-          <button class="btn-icon danger" data-del="${esc(site.domain)}" title="删除">${icon('trash', 15)}</button>
+          ${site.imported
+            ? `<span class="tiny muted">原配置由外部管理，面板只读</span>`
+            : `<button class="btn btn-ghost btn-sm" data-manage="${esc(site.domain)}">${icon('settings', 14)} 管理</button>
+               <button class="btn-icon" data-toggle="${esc(site.domain)}" title="${site.enabled ? '停用' : '启用'}">${icon(site.enabled ? 'pause' : 'play', 15)}</button>
+               <button class="btn-icon danger" data-del="${esc(site.domain)}" title="删除">${icon('trash', 15)}</button>`}
         </span>
       </div>
     </div>`;

@@ -54,7 +54,7 @@ func (s *Server) handleSSLStatus(w http.ResponseWriter, r *http.Request) {
 		for _, site := range st.Sites {
 			domains = append(domains, map[string]any{
 				"domain": site.Domain, "root": site.RootPath,
-				"ssl": site.SSL, "enabled": site.Enabled,
+				"ssl": site.SSL, "enabled": site.Enabled, "imported": site.Imported,
 				"cert_days": certDays(st, site.Domain),
 			})
 		}
@@ -128,17 +128,10 @@ func (s *Server) handleSSLIssue(w http.ResponseWriter, r *http.Request) {
 
 	var site store.Site
 	found := false
-	var lastApply time.Time
-	var existing *store.Cert
 	_ = s.Store.View(func(st *store.State) error {
 		if v := store.FindSite(st, req.Domain); v != nil {
 			site = *v
 			found = true
-		}
-		lastApply = st.SSLApply[req.Domain]
-		if c := store.FindCert(st, req.Domain); c != nil {
-			cp := *c
-			existing = &cp
 		}
 		return nil
 	})
@@ -146,20 +139,9 @@ func (s *Server) handleSSLIssue(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, CodeBadRequest, "请先在「网站」里创建这个域名的站点，再申请证书")
 		return
 	}
-	// 成功签发后同一域名 24 小时内不再申请，避免打爆 CA 配额；
-	// 失败时只做 5 分钟冷却，方便用户修正 DNS/防火墙后立即重试。
-	if time.Since(lastApply) < 24*time.Hour {
-		left := 24*time.Hour - time.Since(lastApply)
-		fail(w, http.StatusTooManyRequests, CodeTooMany,
-			fmt.Sprintf("同一域名 24 小时内只能成功申请一次，请在 %d 小时后再试（避免触发 CA 限流）", int(left.Hours())+1))
+	if site.Imported {
+		fail(w, http.StatusConflict, CodeConflict, "该站点是从已有 Nginx 配置导入的，面板不会改写原文件；请先在原面板申请证书，或删除记录后在本面板新建站点再申请")
 		return
-	}
-	if existing != nil && existing.FailCount > 0 && existing.LastTryAt != nil {
-		if since := time.Since(*existing.LastTryAt); since < 5*time.Minute {
-			fail(w, http.StatusTooManyRequests, CodeTooMany,
-				fmt.Sprintf("上次申请失败，请 %d 分钟后再试", int((5*time.Minute-since).Minutes())+1))
-			return
-		}
 	}
 	webroot := strings.TrimSpace(req.Webroot)
 	if webroot == "" {
@@ -169,6 +151,25 @@ func (s *Server) handleSSLIssue(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, CodeBadRequest, "网站根目录不存在："+webroot)
 		return
 	}
+
+	// 同一域名只阻止并发申请，不做 24 小时硬限制：
+	// 用户修正 DNS / 防火墙后应当可以立即重试，真正的配额由 CA 自己控制。
+	s.sslMu.Lock()
+	if s.sslIssuing == nil {
+		s.sslIssuing = make(map[string]bool)
+	}
+	if s.sslIssuing[req.Domain] {
+		s.sslMu.Unlock()
+		fail(w, http.StatusTooManyRequests, CodeTooMany, "该域名正在申请证书，请等待本次申请结束")
+		return
+	}
+	s.sslIssuing[req.Domain] = true
+	s.sslMu.Unlock()
+	defer func() {
+		s.sslMu.Lock()
+		delete(s.sslIssuing, req.Domain)
+		s.sslMu.Unlock()
+	}()
 
 	ca := strings.ToLower(strings.TrimSpace(req.CA))
 	if ca == "" {
@@ -250,6 +251,9 @@ func (s *Server) applySiteSSL(domain string) error {
 	})
 	if !found {
 		return errors.New("站点不存在")
+	}
+	if site.Imported {
+		return errors.New("该站点是从已有 Nginx 配置导入的，面板不会改写原文件")
 	}
 	certDir := filepath.Join(s.SSL.CertDir(), domain)
 	certPath := filepath.Join(certDir, "fullchain.pem")

@@ -54,6 +54,8 @@ type Server struct {
 	platformMu      sync.Mutex
 	platformRunning bool
 	platformCancel  context.CancelFunc
+	sslMu           sync.Mutex
+	sslIssuing      map[string]bool
 	mux             *http.ServeMux
 }
 
