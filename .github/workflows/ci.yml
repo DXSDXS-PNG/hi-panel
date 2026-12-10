@@ -1,0 +1,53 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test & build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: gofmt
+        run: |
+          set -euo pipefail
+          files="$(gofmt -l cmd internal deploy web)"
+          if [ -n "$files" ]; then
+            echo "以下文件没有格式化："
+            echo "$files"
+            exit 1
+          fi
+
+      - name: go vet
+        run: go vet ./...
+
+      - name: go test
+        run: go test ./...
+
+      - name: Build all packages
+        run: CGO_ENABLED=0 go build ./...
+
+      - name: Shell syntax
+        run: bash -n deploy/install.sh deploy/uninstall.sh scripts/build.sh
+
+      - name: Frontend JS syntax
+        run: |
+          set -euo pipefail
+          while IFS= read -r f; do
+            node --check "$f"
+          done < <(find web/static/assets -name '*.js' -print)

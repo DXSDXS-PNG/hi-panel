@@ -21,11 +21,27 @@
 
 ## 快速开始
 
-在全新的 Ubuntu / Debian / Rocky / AlmaLinux / openEuler 上，以 **root** 执行：
+### 从 GitHub Releases 安装（推荐）
+
+> 把 `OWNER/REPO` 换成你的 GitHub 仓库；发布流程见 [GitHub 发布指南](docs/GitHub发布指南.md)。
+
+```bash
+curl -fsSL https://github.com/OWNER/REPO/releases/latest/download/install.sh | bash
+```
+
+固定版本（生产环境推荐，避免 latest 漂移）：
+
+```bash
+curl -fsSL https://github.com/OWNER/REPO/releases/download/v0.1.0/install.sh | bash
+```
+
+### 自建下载源
 
 ```bash
 curl -fsSL https://dl.hellopanel.dev/install.sh | bash
 ```
+
+在全新的 Ubuntu / Debian / Rocky / AlmaLinux / openEuler 上，以 **root** 执行。
 
 脚本会：
 
@@ -51,7 +67,7 @@ bash install.sh --token <激活码> --platform https://panel.example.com
 卸载（网站文件永远保留）：
 
 ```bash
-curl -fsSL https://dl.hellopanel.dev/uninstall.sh | bash -s -- --yes
+curl -fsSL https://github.com/OWNER/REPO/releases/latest/download/uninstall.sh | bash -s -- --yes
 ```
 
 更多内容见 [部署指南](docs/部署指南.md)。
@@ -137,6 +153,7 @@ docs/               部署、安全、API、用户与开发文档
 - [安全说明](docs/安全说明.md)
 - [API 文档](docs/API.md)
 - [平台控制台](docs/平台控制台.md)
+- [GitHub 发布指南](docs/GitHub发布指南.md)
 - [开发指南与设计取舍](docs/开发指南.md)
 - [验收清单现状](docs/验收清单.md)
 

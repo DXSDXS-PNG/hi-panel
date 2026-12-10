@@ -44,15 +44,18 @@ CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "$LDFLAGS" \
   -o bin/hello-panel-console-windows-amd64.exe ./cmd/console
 
 echo "==> 生成校验和"
+sha_files() {
+  ls hello-panel-linux-* hello-panel-console-linux-* hello-panel-windows-* 2>/dev/null | grep -v '\.sha256$' || true
+}
 if command -v sha256sum >/dev/null 2>&1; then
-  (cd bin && sha256sum hello-panel-linux-* hello-panel-console-linux-* hello-panel-windows-* > SHA256SUMS)
+  (cd bin && sha256sum $(sha_files) > SHA256SUMS)
   for f in bin/hello-panel-linux-* bin/hello-panel-console-linux-*; do
     [ -f "$f" ] || continue
     case "$f" in *.sha256) continue ;; esac
     sha256sum "$f" | awk '{print $1}' > "$f.sha256"
   done
 else
-  (cd bin && shasum -a 256 hello-panel-linux-* hello-panel-console-linux-* hello-panel-windows-* > SHA256SUMS)
+  (cd bin && shasum -a 256 $(sha_files) > SHA256SUMS)
   for f in bin/hello-panel-linux-* bin/hello-panel-console-linux-*; do
     [ -f "$f" ] || continue
     case "$f" in *.sha256) continue ;; esac

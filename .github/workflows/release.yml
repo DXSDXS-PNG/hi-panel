@@ -1,0 +1,71 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build and publish release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Build, test and package
+        env:
+          VERSION: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          VERSION="${VERSION#v}"
+          # 让发布出来的 install.sh 默认从当前仓库的 Release 下载二进制；
+          # 仓库里的模板保持通用下载地址，本地构建不受影响。
+          sed -i "s#https://dl.hellopanel.dev#https://github.com/${GITHUB_REPOSITORY}/releases/latest/download#g" deploy/install.sh
+          VERSION="$VERSION" bash scripts/build.sh
+
+      - name: Assemble release assets
+        run: |
+          set -euo pipefail
+          mkdir -p release
+          # 面板与控制台的 Linux 二进制 + 独立校验文件
+          cp bin/hello-panel-linux-amd64 bin/hello-panel-linux-arm64 release/
+          cp bin/hello-panel-linux-amd64.sha256 bin/hello-panel-linux-arm64.sha256 release/
+          cp bin/hello-panel-console-linux-amd64 bin/hello-panel-console-linux-arm64 release/
+          cp bin/hello-panel-console-linux-amd64.sha256 bin/hello-panel-console-linux-arm64.sha256 release/
+          cp bin/SHA256SUMS release/SHA256SUMS
+          # 安装 / 卸载脚本 + systemd 单元（install.sh 已在上一步替换默认下载地址）
+          cp deploy/install.sh deploy/uninstall.sh release/
+          cp deploy/hello-panel.service deploy/hello-panel-cert-renew.service deploy/hello-panel-cert-renew.timer release/
+          cp deploy/hello-panel-console.service release/
+          # 带文档的完整包
+          cp dist/*.tar.gz release/
+          cp README.md CHANGELOG.md release/
+          (cd release && sha256sum $(ls | grep -v '^SHA256SUMS.release$') > SHA256SUMS.release)
+          ls -lh release
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            echo "Release 已存在，覆盖上传资产"
+            gh release upload "$GITHUB_REF_NAME" release/* --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" release/* \
+              --title "你好面板 ${GITHUB_REF_NAME}" \
+              --notes-file CHANGELOG.md \
+              --verify-tag
+          fi

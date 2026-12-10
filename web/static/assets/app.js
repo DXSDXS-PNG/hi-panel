@@ -162,7 +162,7 @@ function renderLogin() {
         </label>
         <button class="btn btn-primary btn-lg btn-block" type="submit" id="login-submit">登录面板</button>
       </form>
-      <p class="auth-tip">忘记密码？在服务器上执行：<code>hello-panel init --username admin</code> 可重置（需先停止服务并删除 data/state.json）。</p>
+      <p class="auth-tip">忘记密码？通过 SSH 登录服务器：先 <code>systemctl stop hello-panel</code>，再执行 <code>hello-panel reset-password -config /etc/hello-panel/config.json</code>，最后启动服务。</p>
       <p class="auth-tip center">${esc(state.meta?.hostname || '')} · v${esc(state.meta?.version || '')}</p>
     </div>`,
   );

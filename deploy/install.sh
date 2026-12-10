@@ -7,6 +7,13 @@
 #   bash install.sh --port 8888 --token <平台激活码> --platform https://panel.example.com
 #   bash install.sh --binary /root/hello-panel-linux-amd64
 #
+# GitHub Releases 方式（把 OWNER/REPO 换成你的仓库）：
+#   curl -fsSL https://github.com/OWNER/REPO/releases/latest/download/install.sh | bash
+#   # Release 里的 install.sh 已把默认下载地址替换为同仓库 Release；
+#   # 如果用仓库 raw 脚本，需要显式指定：
+#   curl -fsSL https://raw.githubusercontent.com/OWNER/REPO/main/deploy/install.sh \
+#     | bash -s -- --base-url https://github.com/OWNER/REPO/releases/latest/download
+#
 # 可选参数：
 #   --port N            指定面板端口（默认自动挑选 20000-59999 的空闲端口）
 #   --binary PATH       使用本地二进制（离线安装 / 内网源）
