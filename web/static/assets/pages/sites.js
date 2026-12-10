@@ -199,8 +199,14 @@ export async function render(root, ctx) {
         <label class="field span-2"><span class="label">域名</span>
           <input class="input" id="f-domain" placeholder="example.com" value="${esc(site?.domain || '')}" ${isEdit ? 'disabled' : ''} />
         </label>
-        <label class="field span-2"><span class="label">附加域名（可选，用逗号或换行分隔）</span>
-          <input class="input" id="f-aliases" placeholder="www.example.com, example.cn" value="${esc((site?.domains || []).filter((d) => d !== site?.domain).join(', '))}" />
+        <label class="field span-2"><span class="label">域名管理</span>
+          <div style="border:1px solid var(--line);border-radius:10px;overflow:hidden">
+            <div style="display:flex;gap:8px;padding:10px">
+              <input class="input" id="f-domain-add" placeholder="www.example.com" />
+              <button class="btn btn-primary btn-sm" type="button" id="f-domain-add-btn">${icon('plus', 13)} 添加</button>
+            </div>
+            <div id="f-domain-list"></div>
+          </div>
         </label>
         <label class="field span-2"><span class="label">网站目录</span>
           <input class="input mono" id="f-root" placeholder="${esc((data?.web_root || '/www/wwwroot') + '/example.com')}" value="${esc(site?.root_path || '')}" />
@@ -299,6 +305,55 @@ export async function render(root, ctx) {
       rootInput.value = `${base}/${domain}`;
     });
 
+    const aliases = (site?.domains || []).filter((d) => d !== site?.domain);
+    const domainListEl = body.querySelector('#f-domain-list');
+    const domainAddInput = body.querySelector('#f-domain-add');
+    const domainRe = /^(?=.{1,253}$)(?!-)[a-z0-9-]+(\.[a-z0-9-]+)+$/i;
+    const renderDomainList = () => {
+      const primary = domainInput.value.trim().toLowerCase();
+      domainListEl.innerHTML = `<div class="table-wrap"><table class="table">
+        <thead><tr><th>域名</th><th>类型</th><th></th></tr></thead>
+        <tbody>
+          <tr><td class="mono">${esc(primary || '未填写')}</td><td>${badge('主域名', 'blue')}</td><td></td></tr>
+          ${aliases.map((d, i) => `<tr><td class="mono">${esc(d)}</td><td>${badge('附加', 'gray')}</td>
+            <td class="actions"><button class="btn-icon danger" type="button" data-domain-remove="${i}" title="移除">${icon('trash', 15)}</button></td></tr>`).join('')}
+        </tbody>
+      </table></div>`;
+      domainListEl.querySelectorAll('[data-domain-remove]').forEach((b) => {
+        b.addEventListener('click', () => {
+          aliases.splice(Number(b.dataset.domainRemove), 1);
+          renderDomainList();
+        });
+      });
+    };
+    domainInput.addEventListener('input', renderDomainList);
+    body.querySelector('#f-domain-add-btn').addEventListener('click', () => {
+      const raw = domainAddInput.value.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
+      if (!raw) return;
+      if (raw.includes(':')) {
+        toast('域名不要带端口', 'warn');
+        return;
+      }
+      if (!domainRe.test(raw)) {
+        toast('域名格式不正确，例如 www.example.com', 'warn');
+        return;
+      }
+      if (raw === domainInput.value.trim().toLowerCase() || aliases.includes(raw)) {
+        toast('这个域名已经添加过了', 'warn');
+        return;
+      }
+      aliases.push(raw);
+      domainAddInput.value = '';
+      renderDomainList();
+    });
+    domainAddInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        body.querySelector('#f-domain-add-btn').click();
+      }
+    });
+    renderDomainList();
+
     const m = modal({
       title: isEdit ? `管理站点 · ${site.domain}` : '新建网站',
       size: 'wide',
@@ -316,7 +371,7 @@ export async function render(root, ctx) {
               domain: domainInput.value.trim().toLowerCase(),
               domains: [
                 domainInput.value.trim().toLowerCase(),
-                ...body.querySelector('#f-aliases').value.split(/[\s,，]+/).map((d) => d.trim().toLowerCase()).filter(Boolean),
+                ...aliases,
               ],
               root_path: rootInput.value.trim(),
               type: typeSel.value,
