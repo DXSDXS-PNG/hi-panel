@@ -7,6 +7,7 @@ import {
 
 let data = null;
 let phpData = null;
+let phpManager = null;
 
 export async function render(root) {
   root.innerHTML = `
@@ -38,22 +39,9 @@ export async function render(root) {
           </div>
         </div>
       </div>
-
-      <div class="card" style="margin-top:18px">
-        <div class="card-head">
-          <div>
-            <h3>PHP 多版本（Docker）</h3>
-          </div>
-          <button class="btn btn-primary btn-sm" id="php-install">${icon('plus', 14)} 安装 PHP 版本</button>
-        </div>
-        <div class="card-body">
-          <div id="php-runtimes"><div class="empty"><div class="ico">${icon('box', 24)}</div><h4>正在读取 PHP 运行时…</h4></div></div>
-        </div>
-      </div>
     </div>`;
 
   document.getElementById('apps-refresh').addEventListener('click', () => load(true));
-  document.getElementById('php-install').addEventListener('click', () => openPHPInstall());
   await load();
 }
 
@@ -68,7 +56,6 @@ async function load(notify = false) {
     renderNotice();
     renderSummary();
     renderGrid();
-    renderPHP();
     if (notify) toast('已刷新');
   } catch (err) {
     document.getElementById('apps-grid').innerHTML = notice('danger', esc(err.message));
@@ -128,8 +115,8 @@ function renderGrid() {
   box.querySelectorAll('[data-control]').forEach((b) => {
     b.addEventListener('click', () => control(b.dataset.control, b.dataset.action));
   });
-  box.querySelectorAll('[data-php-install]').forEach((b) => {
-    b.addEventListener('click', () => openPHPInstall());
+  box.querySelectorAll('[data-php-manage]').forEach((b) => {
+    b.addEventListener('click', () => openPHPManager());
   });
 }
 
@@ -143,12 +130,11 @@ function appCard(app) {
       controls.push(`<button class="btn btn-ghost btn-sm" data-control="${esc(app.id)}" data-action="restart">${icon('refresh', 13)} 重启</button>`);
     }
   }
-  const action = installed
-    ? (controls.join('') || '<span class="tiny muted">由外部面板管理</span>')
-    : `<button class="btn btn-primary btn-sm" data-install="${esc(app.id)}" ${app.can_install ? '' : 'disabled'}>${icon('download', 14)} 安装</button>`;
-  const phpDocker = app.id === 'php'
-    ? `<button class="btn btn-ghost btn-sm" data-php-install>${icon('box', 13)} Docker 版本</button>`
-    : '';
+  const action = app.id === 'php'
+    ? `<button class="btn btn-ghost btn-sm" data-php-manage>${icon('settings', 13)} 管理</button>`
+    : installed
+      ? (controls.join('') || '')
+      : `<button class="btn btn-primary btn-sm" data-install="${esc(app.id)}" ${app.can_install ? '' : 'disabled'}>${icon('download', 14)} 安装</button>`;
   return `<div class="card" style="padding:18px;display:flex;flex-direction:column;gap:10px">
     <div style="display:flex;align-items:center;gap:10px">
       <div class="stat-icon" style="width:38px;height:38px">${icon(app.icon, 19)}</div>
@@ -156,28 +142,20 @@ function appCard(app) {
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><strong>${esc(app.name)}</strong>${statusBadge(app)}</div>
       </div>
     </div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:auto">${action}${phpDocker}</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:auto">${action}</div>
   </div>`;
 }
 
-function renderPHP() {
-  const box = document.getElementById('php-runtimes');
-  if (!box) return;
-  if (!phpData) {
-    box.innerHTML = notice('warn', 'PHP 多版本接口不可用，请刷新页面或确认面板版本。');
-    return;
-  }
+function renderPHPManagerHTML() {
+  if (!phpData) return notice('warn', 'PHP 接口不可用。');
   if (!phpData.docker?.available) {
-    box.innerHTML = notice('warn', esc(phpData.docker?.message || 'Docker 不可用，安装 Docker 后才能使用 PHP 多版本。'));
-    return;
+    return notice('warn', esc(phpData.docker?.message || 'Docker 不可用'));
   }
   const runtimes = phpData.runtimes || [];
   if (!runtimes.length) {
-    box.innerHTML = `<div class="empty"><div class="ico">${icon('box', 24)}</div>
-      <h4>还没有 Docker PHP 运行时</h4></div>`;
-    return;
+    return `<div class="empty"><div class="ico">${icon('box', 24)}</div><h4>还没有 Docker PHP 运行时</h4></div>`;
   }
-  box.innerHTML = `<div class="table-wrap"><table class="table">
+  return `<div class="table-wrap"><table class="table">
     <thead><tr><th>版本</th><th>地址</th><th class="hide-sm">扩展</th><th class="hide-sm">容器</th><th>状态</th><th></th></tr></thead>
     <tbody>${runtimes.map((rt) => `<tr>
       <td><strong>PHP ${esc(rt.version)}</strong></td>
@@ -191,12 +169,40 @@ function renderPHP() {
       </div></td>
     </tr>`).join('')}</tbody>
   </table></div>`;
-  box.querySelectorAll('[data-php-control]').forEach((b) => {
-    b.addEventListener('click', () => controlPHP(b.dataset.phpControl, b.dataset.action));
+}
+
+async function openPHPManager() {
+  const body = document.createElement('div');
+  body.innerHTML = '<div id="php-manager-body"></div>';
+  const m = modal({
+    title: 'PHP 管理',
+    size: 'wide',
+    body,
+    footer: [
+      { label: '安装 PHP 版本', variant: 'btn-primary', icon: 'plus', onClick: () => { m.close(); openPHPInstall(); } },
+      { label: '关闭', variant: 'btn-ghost' },
+    ],
+    onClose: () => { phpManager = null; },
+  });
+  phpManager = { body: body.querySelector('#php-manager-body') };
+  await refreshPHPManager();
+}
+
+async function refreshPHPManager() {
+  if (!phpManager) return;
+  try {
+    phpData = await api.phpApps();
+  } catch (err) {
+    phpManager.body.innerHTML = notice('danger', esc(err.message));
+    return;
+  }
+  phpManager.body.innerHTML = renderPHPManagerHTML();
+  phpManager.body.querySelectorAll('[data-php-control]').forEach((b) => {
+    b.addEventListener('click', () => controlPHP(b.dataset.phpControl, b.dataset.action, true));
   });
 }
 
-async function controlPHP(container, action) {
+async function controlPHP(container, action, fromManager = false) {
   if (action === 'remove') {
     const ok = await confirmDialog({
       title: '删除 PHP 运行时',
@@ -209,7 +215,8 @@ async function controlPHP(container, action) {
   try {
     await api.controlPHP(container, action);
     toast(action === 'remove' ? '容器已删除' : '操作成功');
-    await load();
+    if (fromManager) await refreshPHPManager();
+    else await load();
   } catch (err) {
     toast(err.message, 'error');
   }
