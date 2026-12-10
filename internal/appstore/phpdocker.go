@@ -357,7 +357,12 @@ func phpDockerfile(version string, exts []string) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "FROM php:%s-fpm\n", version)
 	b.WriteString("RUN usermod -u 1000 www-data && groupmod -g 1000 www-data\n")
-	b.WriteString("RUN if [ -f /etc/apt/sources.list.d/debian.sources ]; then \\\n")
+	b.WriteString("RUN set -eux; \\\n")
+	b.WriteString("    . /etc/os-release; \\\n")
+	b.WriteString("    if [ \"$VERSION_CODENAME\" = \"bullseye\" ]; then \\\n")
+	b.WriteString("      sed -i 's|deb.debian.org|mirrors.aliyun.com/debian-archive|g; s|security.debian.org|mirrors.aliyun.com/debian-archive|g' /etc/apt/sources.list; \\\n")
+	b.WriteString("      echo 'Acquire::Check-Valid-Until \"false\";' > /etc/apt/apt.conf.d/99archive; \\\n")
+	b.WriteString("    elif [ -f /etc/apt/sources.list.d/debian.sources ]; then \\\n")
 	b.WriteString("      sed -i 's|deb.debian.org|mirrors.tuna.tsinghua.edu.cn|g' /etc/apt/sources.list.d/debian.sources; \\\n")
 	b.WriteString("    elif [ -f /etc/apt/sources.list ]; then \\\n")
 	b.WriteString("      sed -i 's|deb.debian.org|mirrors.tuna.tsinghua.edu.cn|g' /etc/apt/sources.list; \\\n")
