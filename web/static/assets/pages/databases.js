@@ -19,7 +19,7 @@ export async function render(root, ctx) {
       </div>
       <div id="db-instances" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px"></div>
       <div id="db-notice"></div>
-      <div class="card">
+      <div class="card" id="db-list-card" style="display:none">
         <div class="card-head"><div><h3>数据库列表</h3></div></div>
         <div id="db-table"></div>
       </div>
@@ -52,8 +52,12 @@ export async function render(root, ctx) {
 
   function renderInstances() {
     const box = root.querySelector('#db-instances');
+    const listCard = root.querySelector('#db-list-card');
+    const createBtn = root.querySelector('#db-create');
     if (!state.instances.length) {
       box.innerHTML = '';
+      listCard.style.display = 'none';
+      createBtn.disabled = true;
       root.querySelector('#db-notice').innerHTML = emptyState({
         iconName: 'database', title: '还没有数据库实例',
         action: '<button class="btn btn-primary" id="db-goto-appstore">去应用商店安装</button>',
@@ -61,6 +65,8 @@ export async function render(root, ctx) {
       root.querySelector('#db-goto-appstore')?.addEventListener('click', () => ctx.navigate('appstore'));
       return;
     }
+    listCard.style.display = '';
+    createBtn.disabled = false;
     root.querySelector('#db-notice').innerHTML = '';
     box.innerHTML = state.instances.map((i) => `<button type="button" class="btn ${i.container === state.container ? 'btn-primary' : 'btn-ghost'} btn-sm" data-instance="${esc(i.container)}">
       ${esc(i.type === 'mariadb' ? 'MariaDB' : 'MySQL')} ${esc(i.version)} <span class="mono tiny">:${i.port}</span>
