@@ -135,6 +135,7 @@ export const api = {
   saveSettings: (data) => request('/api/settings', { method: 'POST', body: data }),
 
   apps: () => request('/api/apps'),
+  activeTasks: () => request('/api/apps/active'),
   installApp: (id) => request('/api/apps/install', { method: 'POST', body: { id } }),
   appJob: (id) => request(`/api/apps/job?id=${encodeURIComponent(id)}`),
   controlApp: (id, action) => request('/api/apps/control', { method: 'POST', body: { id, action } }),

@@ -17,6 +17,10 @@ func (s *Server) handleApps(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+func (s *Server) handleAppsActive(w http.ResponseWriter, r *http.Request) {
+	ok(w, map[string]any{"jobs": s.Apps.Active()})
+}
+
 type appInstallReq struct {
 	ID string `json:"id"`
 }

@@ -193,7 +193,7 @@ func (m *Manager) StartPHPInstall(opts PHPInstallOptions) (*Job, error) {
 	}
 	m.running = true
 	job := &Job{
-		ID: newID(), AppID: "php-" + opts.Version, Status: "running",
+		ID: newID(), AppID: "php-" + opts.Version, Status: "running", Progress: 5,
 		StartedAt: time.Now(), Log: "正在准备 PHP " + opts.Version + " Docker 运行时…\n",
 	}
 	m.jobs[job.ID] = job
@@ -216,6 +216,13 @@ func (m *Manager) runPHPInstall(job *Job, container string, opts PHPInstallOptio
 		job.Log += fmt.Sprintf(format, args...)
 		m.mu.Unlock()
 	}
+	setProgress := func(v int) {
+		m.mu.Lock()
+		if v > job.Progress {
+			job.Progress = v
+		}
+		m.mu.Unlock()
+	}
 	fail := func(msg string) {
 		m.mu.Lock()
 		job.Status = "failed"
@@ -223,6 +230,7 @@ func (m *Manager) runPHPInstall(job *Job, container string, opts PHPInstallOptio
 		m.mu.Unlock()
 	}
 
+	setProgress(10)
 	tag := fmt.Sprintf("hello-panel/php:%s-%s", opts.Version, shortHash(opts.Version+","+strings.Join(exts, ",")+",v2"))
 	ctxDir := filepath.Join("/var/lib/hello-panel/php-build", strings.ReplaceAll(tag, "/", "_"))
 	if err := os.MkdirAll(ctxDir, 0o755); err != nil {
@@ -234,7 +242,25 @@ func (m *Manager) runPHPInstall(job *Job, container string, opts PHPInstallOptio
 		return
 	}
 	logf("构建镜像 %s（扩展：%s）…\n", tag, strings.Join(exts, ", "))
+	stop := make(chan struct{})
+	go func() {
+		ticker := time.NewTicker(5 * time.Second)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-stop:
+				return
+			case <-ticker.C:
+				m.mu.Lock()
+				if job.Progress < 65 {
+					job.Progress++
+				}
+				m.mu.Unlock()
+			}
+		}
+	}()
 	build := svc.Run(context.Background(), 20*time.Minute, "docker", "build", "-t", tag, ctxDir)
+	close(stop)
 	m.mu.Lock()
 	job.Log += "=== docker build ===\n" + joined(build) + "\n"
 	m.mu.Unlock()
@@ -242,6 +268,7 @@ func (m *Manager) runPHPInstall(job *Job, container string, opts PHPInstallOptio
 		fail("镜像构建失败，请查看上面的输出")
 		return
 	}
+	setProgress(75)
 
 	cfgDir := filepath.Join("/var/lib/hello-panel/php", container)
 	if err := os.MkdirAll(filepath.Join(cfgDir, "conf.d"), 0o755); err != nil {
@@ -253,6 +280,7 @@ func (m *Manager) runPHPInstall(job *Job, container string, opts PHPInstallOptio
 		fail("写入 php.ini 失败：" + err.Error())
 		return
 	}
+	setProgress(80)
 
 	logf("启动容器 %s，映射 127.0.0.1:%d → 9000…\n", container, opts.Port)
 	args := []string{
@@ -276,12 +304,15 @@ func (m *Manager) runPHPInstall(job *Job, container string, opts PHPInstallOptio
 		fail("容器启动失败，请查看上面的输出")
 		return
 	}
+	setProgress(88)
 
 	for i := 0; i < 15; i++ {
 		time.Sleep(time.Second)
+		setProgress(88 + i)
 		check := svc.Run(context.Background(), 5*time.Second, "docker", "exec", container, "php", "-v")
 		if !check.Failed() {
 			m.mu.Lock()
+			job.Progress = 100
 			job.Status = "success"
 			job.Log += "\nPHP " + opts.Version + " 已启动：" + fmt.Sprintf("127.0.0.1:%d", opts.Port) + "\n"
 			m.mu.Unlock()

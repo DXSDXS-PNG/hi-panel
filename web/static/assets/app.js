@@ -41,6 +41,7 @@ const state = {
 let cleanups = [];
 let shellEl = null;
 let hashBound = false;
+let taskTimer = null;
 
 function pageByKey(key) {
   return PAGES.find((p) => p.key === key) || PAGES[0];
@@ -121,6 +122,7 @@ function authShell(art, card) {
 
 function renderLogin() {
   shellEl = null;
+  stopTaskPolling();
   authShell(
     authArt(),
     `<div class="auth-card">
@@ -316,6 +318,13 @@ function renderShell() {
             <div class="brand-name">${esc(state.meta?.panel_name || '你好面板')}</div>
             <div class="brand-sub">HELLO PANEL</div>
           </div>
+          <div class="brand-progress" id="brand-progress" hidden title="任务进度">
+            <svg viewBox="0 0 36 36" aria-hidden="true">
+              <circle class="ring-bg" cx="18" cy="18" r="15" fill="none" stroke-width="3"/>
+              <circle class="ring-fg" id="brand-progress-ring" cx="18" cy="18" r="15" fill="none" stroke-width="3" stroke-dasharray="94.25" stroke-dashoffset="94.25"/>
+            </svg>
+            <span id="brand-progress-text">0%</span>
+          </div>
         </div>
         <nav>${sidebarHtml()}</nav>
         <div class="sidebar-foot">
@@ -365,8 +374,47 @@ function renderShell() {
   if (!location.hash) {
     history.replaceState(null, '', '#/overview');
   }
+  document.getElementById('brand-progress')?.addEventListener('click', () => navigate('appstore'));
+  startTaskPolling();
   route();
   checkSSLBanner();
+}
+
+function stopTaskPolling() {
+  if (taskTimer) {
+    clearInterval(taskTimer);
+    taskTimer = null;
+  }
+}
+
+function startTaskPolling() {
+  stopTaskPolling();
+  const tick = async () => {
+    try {
+      const data = await api.activeTasks();
+      renderBrandProgress(data.jobs || []);
+    } catch { /* 忽略轮询失败 */ }
+  };
+  tick();
+  taskTimer = setInterval(tick, 2000);
+}
+
+function renderBrandProgress(jobs) {
+  const el = document.getElementById('brand-progress');
+  const ring = document.getElementById('brand-progress-ring');
+  const text = document.getElementById('brand-progress-text');
+  if (!el || !ring || !text) return;
+  const job = jobs[0];
+  if (!job) {
+    el.hidden = true;
+    return;
+  }
+  const p = Math.max(0, Math.min(100, Number(job.progress) || 0));
+  const circumference = 94.25;
+  ring.style.strokeDashoffset = String(circumference * (1 - p / 100));
+  text.textContent = `${p}%`;
+  el.title = `${job.app_id} ${p}%`;
+  el.hidden = false;
 }
 
 function navigate(key) {
@@ -458,6 +506,7 @@ async function logout() {
   try {
     await api.logout();
   } catch { /* 忽略 */ }
+  stopTaskPolling();
   runCleanups();
   state.user = null;
   state.csrf = '';

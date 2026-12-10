@@ -44,6 +44,7 @@ type Job struct {
 	ID         string    `json:"id"`
 	AppID      string    `json:"app_id"`
 	Status     string    `json:"status"` // running | success | failed
+	Progress   int       `json:"progress"`
 	Log        string    `json:"log"`
 	StartedAt  time.Time `json:"started_at"`
 	FinishedAt time.Time `json:"finished_at,omitempty"`
@@ -189,7 +190,7 @@ func (m *Manager) StartInstall(id string) (*Job, error) {
 	}
 	m.running = true
 	job := &Job{
-		ID: newID(), AppID: id, Status: "running",
+		ID: newID(), AppID: id, Status: "running", Progress: 5,
 		StartedAt: time.Now(), Log: "正在准备安装 " + target.Name + "…\n",
 	}
 	m.jobs[job.ID] = job
@@ -213,20 +214,54 @@ func (m *Manager) runInstall(job *Job, target *App, def *appDef, pm string) {
 		job.Log += fmt.Sprintf(format, args...)
 		m.mu.Unlock()
 	}
+	setProgress := func(v int) {
+		m.mu.Lock()
+		if v > job.Progress {
+			job.Progress = v
+		}
+		m.mu.Unlock()
+	}
+	// 安装命令执行期间缓慢推进进度，避免长时间停在同一个百分比。
+	tick := func(stop <-chan struct{}, max int) {
+		ticker := time.NewTicker(4 * time.Second)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-stop:
+				return
+			case <-ticker.C:
+				m.mu.Lock()
+				if job.Progress < max {
+					job.Progress++
+				}
+				m.mu.Unlock()
+			}
+		}
+	}
 
 	var output string
 	if pm == "apt" {
+		setProgress(10)
 		update := svc.Run(context.Background(), 5*time.Minute, "apt-get", "update")
 		output += "=== apt-get update ===\n" + joined(update) + "\n"
+		setProgress(35)
 		logf("已更新软件源，开始安装 %s…\n", target.Name)
+		stop := make(chan struct{})
+		go tick(stop, 75)
 		res := svc.RunShell(context.Background(), 15*time.Minute,
 			"DEBIAN_FRONTEND=noninteractive apt-get install -y "+def.Packages[pm])
+		close(stop)
 		output += "=== apt-get install ===\n" + joined(res) + "\n"
 	} else {
+		setProgress(20)
 		args := append([]string{"install", "-y"}, strings.Fields(def.Packages[pm])...)
+		stop := make(chan struct{})
+		go tick(stop, 75)
 		res := svc.Run(context.Background(), 15*time.Minute, pm, args...)
+		close(stop)
 		output += "=== " + pm + " install ===\n" + joined(res) + "\n"
 	}
+	setProgress(80)
 
 	m.mu.Lock()
 	job.Log += output
@@ -248,6 +283,7 @@ func (m *Manager) runInstall(job *Job, target *App, def *appDef, pm string) {
 		m.mu.Unlock()
 		return
 	}
+	setProgress(90)
 
 	if installed.Unit != "" && svc.Available("systemctl") {
 		res := svc.Run(context.Background(), 60*time.Second, "systemctl", "enable", "--now", installed.Unit+".service")
@@ -257,6 +293,7 @@ func (m *Manager) runInstall(job *Job, target *App, def *appDef, pm string) {
 	}
 
 	m.mu.Lock()
+	job.Progress = 100
 	job.Status = "success"
 	job.Log += "\n安装完成：" + target.Name + " " + installed.Version + "\n"
 	m.mu.Unlock()
@@ -314,6 +351,22 @@ func (m *Manager) Jobs() []Job {
 	if len(out) > 10 {
 		out = out[:10]
 	}
+	return out
+}
+
+// Active 返回正在运行的任务，供左上角全局进度使用。
+func (m *Manager) Active() []Job {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	out := make([]Job, 0, 1)
+	for _, j := range m.jobs {
+		if j.Status == "running" {
+			cp := *j
+			cp.Log = "" // 轮询接口不返回大段日志
+			out = append(out, cp)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].StartedAt.Before(out[j].StartedAt) })
 	return out
 }
 
