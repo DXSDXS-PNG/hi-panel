@@ -96,7 +96,7 @@ function renderFatal(err) {
   appEl.innerHTML = `
     <div class="boot">
       <div class="boot-inner">
-        <img src="/assets/img/logo.svg" width="58" height="58" alt="" />
+        <img src="/assets/img/logo.png" width="58" height="58" alt="" />
         <div class="boot-title">连不上面板服务</div>
         <p class="boot-hint">${esc(err?.message || '未知错误')}</p>
         <div class="boot-error">
@@ -114,7 +114,7 @@ function authArt() {
   return `
     <div class="auth-art">
       <div class="auth-brand">
-        <img src="/assets/img/logo.svg" alt="" />
+        <img src="/assets/img/logo.png" alt="" />
         <div>
           <strong>你好面板</strong>
           <div class="brand-sub">Linux.Hi.Cn</div>
@@ -314,7 +314,7 @@ function renderShell() {
     <div class="shell">
       <aside class="sidebar" id="sidebar">
         <div class="brand">
-          <img src="/assets/img/logo.svg" alt="" />
+          <img src="/assets/img/logo.png" alt="" />
           <div>
             <div class="brand-name">${esc(state.meta?.panel_name || '你好面板')}</div>
             <div class="brand-sub">Linux.Hi.Cn</div>
