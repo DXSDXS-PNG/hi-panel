@@ -32,6 +32,13 @@ export async function render(root, ctx) {
           <div class="meter" id="ov-cpu-meter"><span style="width:0"></span></div>
           <div class="stat-sub" id="ov-cpu-sub"></div>
           <canvas class="spark-mini" id="ov-cpu-spark"></canvas>
+          <div class="stat-pop">
+            <div class="stat-pop-title">CPU</div>
+            <div class="stat-pop-row"><span>型号</span><b id="ov-cpu-model">—</b></div>
+            <div class="stat-pop-row"><span>核心</span><b id="ov-cpu-cores">—</b></div>
+            <div class="stat-pop-row"><span>当前使用率</span><b id="ov-cpu-pct">—</b></div>
+            <div class="stat-pop-row"><span>系统负载</span><b id="ov-cpu-load">—</b></div>
+          </div>
         </div>
         <div class="card stat">
           <div class="stat-top"><div class="stat-icon">${icon('memory', 18)}</div><div class="stat-label">内存使用</div></div>
@@ -39,17 +46,40 @@ export async function render(root, ctx) {
           <div class="meter" id="ov-mem-meter"><span style="width:0"></span></div>
           <div class="stat-sub" id="ov-mem-sub"></div>
           <canvas class="spark-mini" id="ov-mem-spark"></canvas>
+          <div class="stat-pop">
+            <div class="stat-pop-title">内存</div>
+            <div class="stat-pop-row"><span>总量</span><b id="ov-mem-total">—</b></div>
+            <div class="stat-pop-row"><span>已用</span><b id="ov-mem-used">—</b></div>
+            <div class="stat-pop-row"><span>空闲</span><b id="ov-mem-free">—</b></div>
+            <div class="stat-pop-row"><span>可用</span><b id="ov-mem-avail">—</b></div>
+            <div class="stat-pop-row"><span>交换分区</span><b id="ov-mem-swap">—</b></div>
+          </div>
         </div>
         <div class="card stat">
           <div class="stat-top"><div class="stat-icon">${icon('disk', 18)}</div><div class="stat-label">磁盘占用</div></div>
           <div class="stat-value" id="ov-disk">—<small>%</small></div>
           <div class="meter" id="ov-disk-meter"><span style="width:0"></span></div>
           <div class="stat-sub" id="ov-disk-sub"></div>
+          <div class="stat-pop">
+            <div class="stat-pop-title">磁盘</div>
+            <div class="stat-pop-row"><span>挂载点</span><b id="ov-disk-mount">—</b></div>
+            <div class="stat-pop-row"><span>文件系统</span><b id="ov-disk-fs">—</b></div>
+            <div class="stat-pop-row"><span>总量</span><b id="ov-disk-total">—</b></div>
+            <div class="stat-pop-row"><span>已用</span><b id="ov-disk-used">—</b></div>
+            <div class="stat-pop-row"><span>空闲</span><b id="ov-disk-free">—</b></div>
+          </div>
         </div>
         <div class="card stat">
           <div class="stat-top"><div class="stat-icon">${icon('activity', 18)}</div><div class="stat-label">系统负载</div></div>
           <div class="stat-value" id="ov-load">—</div>
           <div class="stat-sub" id="ov-load-sub">1 / 5 / 15 分钟均值</div>
+          <div class="stat-pop">
+            <div class="stat-pop-title">系统负载</div>
+            <div class="stat-pop-row"><span>1 分钟</span><b id="ov-load-1">—</b></div>
+            <div class="stat-pop-row"><span>5 分钟</span><b id="ov-load-5">—</b></div>
+            <div class="stat-pop-row"><span>15 分钟</span><b id="ov-load-15">—</b></div>
+            <div class="stat-pop-row"><span>进程数</span><b id="ov-load-procs">—</b></div>
+          </div>
         </div>
       </div>
 
@@ -145,11 +175,23 @@ export async function render(root, ctx) {
     setStat('ov-cpu', 'ov-cpu-meter', cpu);
     document.getElementById('ov-cpu-sub').textContent =
       `${snap.cpu?.cores || '?'} 核 · ${truncate(snap.cpu?.model || 'CPU', 26)}`;
+    document.getElementById('ov-cpu-model').textContent = snap.cpu?.model || '—';
+    document.getElementById('ov-cpu-cores').textContent = snap.cpu?.cores ? `${snap.cpu.cores} 核` : '—';
+    document.getElementById('ov-cpu-pct').textContent = `${cpu.toFixed(1)}%`;
+    document.getElementById('ov-cpu-load').textContent =
+      (snap.load || [0, 0, 0]).map((v) => Number(v).toFixed(2)).join(' / ');
 
     const mem = clampPct(snap.mem?.percent);
     setStat('ov-mem', 'ov-mem-meter', mem);
     document.getElementById('ov-mem-sub').textContent =
       `${fmtBytes(snap.mem?.used)} / ${fmtBytes(snap.mem?.total)}`;
+    document.getElementById('ov-mem-total').textContent = fmtBytes(snap.mem?.total);
+    document.getElementById('ov-mem-used').textContent = fmtBytes(snap.mem?.used);
+    document.getElementById('ov-mem-free').textContent = fmtBytes(snap.mem?.free);
+    document.getElementById('ov-mem-avail').textContent = fmtBytes(snap.mem?.available);
+    document.getElementById('ov-mem-swap').textContent = snap.swap?.total
+      ? `${fmtBytes(snap.swap.used)} / ${fmtBytes(snap.swap.total)}`
+      : '未启用';
 
     const disks = snap.disks || [];
     const primary = disks[0];
@@ -158,11 +200,20 @@ export async function render(root, ctx) {
     document.getElementById('ov-disk-sub').textContent = primary
       ? `${primary.mount} · 剩余 ${fmtBytes(primary.free)}`
       : '未检测到磁盘';
+    document.getElementById('ov-disk-mount').textContent = primary?.mount || '—';
+    document.getElementById('ov-disk-fs').textContent = primary?.fs || '—';
+    document.getElementById('ov-disk-total').textContent = primary ? fmtBytes(primary.total) : '—';
+    document.getElementById('ov-disk-used').textContent = primary ? fmtBytes(primary.used) : '—';
+    document.getElementById('ov-disk-free').textContent = primary ? fmtBytes(primary.free) : '—';
 
     const load = snap.load || [0, 0, 0];
     document.getElementById('ov-load').textContent = Number(load[0]).toFixed(2);
     document.getElementById('ov-load-sub').textContent =
       `${Number(load[0]).toFixed(2)} / ${Number(load[1]).toFixed(2)} / ${Number(load[2]).toFixed(2)}`;
+    document.getElementById('ov-load-1').textContent = Number(load[0]).toFixed(2);
+    document.getElementById('ov-load-5').textContent = Number(load[1]).toFixed(2);
+    document.getElementById('ov-load-15').textContent = Number(load[2]).toFixed(2);
+    document.getElementById('ov-load-procs').textContent = snap.processes ?? '—';
 
     document.getElementById('ov-rx-rate').textContent = fmtRate(snap.net?.rx_rate || 0);
     document.getElementById('ov-tx-rate').textContent = fmtRate(snap.net?.tx_rate || 0);
