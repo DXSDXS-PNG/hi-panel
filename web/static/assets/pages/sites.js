@@ -195,65 +195,105 @@ export async function render(root, ctx) {
     ].join('');
     const body = document.createElement('div');
     body.innerHTML = `
-      <div class="form-grid">
-        <label class="field span-2"><span class="label">域名</span>
-          <input class="input" id="f-domain" placeholder="example.com" value="${esc(site?.domain || '')}" ${isEdit ? 'disabled' : ''} />
-        </label>
-        <label class="field span-2"><span class="label">域名管理</span>
-          <div style="border:1px solid var(--line);border-radius:10px;overflow:hidden">
-            <div style="display:flex;gap:8px;padding:10px">
-              <input class="input" id="f-domain-add" placeholder="www.example.com" />
-              <button class="btn btn-primary btn-sm" type="button" id="f-domain-add-btn">${icon('plus', 13)} 添加</button>
-            </div>
-            <div id="f-domain-list"></div>
-          </div>
-        </label>
-        <label class="field span-2"><span class="label">网站目录</span>
-          <input class="input mono" id="f-root" placeholder="${esc((data?.web_root || '/www/wwwroot') + '/example.com')}" value="${esc(site?.root_path || '')}" />
-        </label>
-        <label class="field"><span class="label">网站类型</span>
-          <select class="select" id="f-type">
-            <option value="static">静态网站（HTML / Vue / React）</option>
-            <option value="php">PHP 网站（WordPress / ThinkPHP）</option>
-            <option value="proxy">反向代理（Node / Java / Python 服务）</option>
-          </select>
-        </label>
-        <label class="field"><span class="label">伪静态规则</span>
-          <select class="select" id="f-template">
-            ${templates.map((t) => `<option value="${esc(t.key)}" title="${esc(t.desc)}">${esc(t.label)}</option>`).join('')}
-          </select>
-        </label>
-        <label class="field span-2" id="f-rewrite-wrap"><span class="label">规则内容（可编辑）
-          <button class="btn btn-ghost btn-sm" type="button" id="f-rewrite-reset">恢复模板</button></span>
-          <textarea class="textarea mono" id="f-rewrite" style="min-height:130px" spellcheck="false" placeholder="try_files $uri $uri/ /index.php?$args;"></textarea>
-        </label>
-        <label class="field" id="f-proxy-wrap" style="display:none"><span class="label">转发地址</span>
-          <input class="input mono" id="f-proxy" placeholder="http://127.0.0.1:3000" value="${esc(site?.proxy_to || '')}" />
-        </label>
-        <label class="field" id="f-php-wrap" style="display:none"><span class="label">PHP 版本</span>
-          <select class="select" id="f-php">
-            ${phpOptions}
-          </select>
-        </label>
-        <label class="field span-2"><span class="label">备注（可选）</span>
-          <input class="input" id="f-remark" placeholder="例如：公司官网" value="${esc(site?.remark || '')}" />
-        </label>
-        <label class="field span-2"><span class="label">自定义 Nginx 配置（可选，高级）</span>
-          <textarea class="textarea mono" id="f-custom" style="min-height:110px" spellcheck="false" placeholder="location /api/ { proxy_pass http://127.0.0.1:8080; }">${esc(site?.custom || '')}</textarea>
-        </label>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding-bottom:10px;margin-bottom:16px">
+        <button class="btn btn-primary btn-sm" type="button" data-site-tab="domain">域名管理</button>
+        <button class="btn btn-ghost btn-sm" type="button" data-site-tab="directory">网站目录</button>
+        <button class="btn btn-ghost btn-sm" type="button" data-site-tab="rewrite">伪静态</button>
+        <button class="btn btn-ghost btn-sm" type="button" data-site-tab="config">配置文件</button>
+        ${isEdit ? '<button class="btn btn-ghost btn-sm" type="button" data-site-tab="ssl">SSL 证书</button>' : ''}
+        <button class="btn btn-ghost btn-sm" type="button" data-site-tab="php">PHP 版本</button>
+        <button class="btn btn-ghost btn-sm" type="button" data-site-tab="proxy">反向代理</button>
       </div>
-      ${isEdit ? `<div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--line)">
-        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-          <strong>HTTPS 证书</strong>
-          ${site.ssl ? badge('已启用', 'green') : badge('未启用', 'gray')}
-          ${site.cert_days >= 0 ? `<span class="tiny muted">剩余 ${site.cert_days} 天</span>` : ''}
+
+      <div data-site-panel="domain">
+        <div class="form-grid">
+          <label class="field span-2"><span class="label">主域名</span>
+            <input class="input" id="f-domain" placeholder="example.com" value="${esc(site?.domain || '')}" ${isEdit ? 'disabled' : ''} />
+          </label>
+          <label class="field span-2"><span class="label">域名管理</span>
+            <div style="border:1px solid var(--line);border-radius:10px;overflow:hidden">
+              <div style="display:flex;gap:8px;padding:10px">
+                <input class="input" id="f-domain-add" placeholder="www.example.com" />
+                <button class="btn btn-primary btn-sm" type="button" id="f-domain-add-btn">${icon('plus', 13)} 添加</button>
+              </div>
+              <div id="f-domain-list"></div>
+            </div>
+          </label>
         </div>
-        <div class="actions" style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
-          <button class="btn btn-ghost btn-sm" type="button" id="f-cert-apply">${icon('shield', 13)} 申请证书</button>
-          <button class="btn btn-ghost btn-sm" type="button" id="f-cert-manual">${icon('key', 13)} 手动填写证书</button>
+      </div>
+
+      <div data-site-panel="directory" style="display:none">
+        <div class="form-grid">
+          <label class="field span-2"><span class="label">网站目录</span>
+            <input class="input mono" id="f-root" placeholder="${esc((data?.web_root || '/www/wwwroot') + '/example.com')}" value="${esc(site?.root_path || '')}" />
+          </label>
+          <label class="field"><span class="label">网站类型</span>
+            <select class="select" id="f-type">
+              <option value="static">静态网站（HTML / Vue / React）</option>
+              <option value="php">PHP 网站（WordPress / ThinkPHP）</option>
+              <option value="proxy">反向代理（Node / Java / Python 服务）</option>
+            </select>
+          </label>
+          <label class="field"><span class="label">备注（可选）</span>
+            <input class="input" id="f-remark" placeholder="例如：公司官网" value="${esc(site?.remark || '')}" />
+          </label>
+        </div>
+      </div>
+
+      <div data-site-panel="rewrite" style="display:none">
+        <div class="form-grid">
+          <label class="field span-2"><span class="label">伪静态规则</span>
+            <select class="select" id="f-template">
+              ${templates.map((t) => `<option value="${esc(t.key)}" title="${esc(t.desc)}">${esc(t.label)}</option>`).join('')}
+            </select>
+          </label>
+          <label class="field span-2" id="f-rewrite-wrap"><span class="label">规则内容（可编辑）
+            <button class="btn btn-ghost btn-sm" type="button" id="f-rewrite-reset">恢复模板</button></span>
+            <textarea class="textarea mono" id="f-rewrite" style="min-height:220px" spellcheck="false" placeholder="try_files $uri $uri/ /index.php?$args;"></textarea>
+          </label>
+        </div>
+      </div>
+
+      <div data-site-panel="config" style="display:none">
+        <div class="form-grid">
+          <label class="field span-2"><span class="label">自定义 Nginx 配置（可选，高级）</span>
+            <textarea class="textarea mono" id="f-custom" style="min-height:220px" spellcheck="false" placeholder="location /api/ { proxy_pass http://127.0.0.1:8080; }">${esc(site?.custom || '')}</textarea>
+          </label>
+          ${isEdit ? `<div class="field span-2"><button class="btn btn-ghost btn-sm" type="button" id="f-raw-edit">${icon('code', 13)} 编辑完整配置文件</button></div>` : ''}
+        </div>
+      </div>
+
+      ${isEdit ? `<div data-site-panel="ssl" style="display:none">
+        <div class="form-grid">
+          <div class="field span-2" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            ${site.ssl ? badge('HTTPS 已启用', 'green') : badge('HTTPS 未启用', 'gray')}
+            ${site.cert_days >= 0 ? `<span class="tiny muted">证书剩余 ${site.cert_days} 天</span>` : ''}
+          </div>
+          <div class="field span-2 actions" style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="btn btn-ghost btn-sm" type="button" id="f-cert-apply">${icon('shield', 13)} 申请证书</button>
+            <button class="btn btn-ghost btn-sm" type="button" id="f-cert-manual">${icon('key', 13)} 手动填写证书</button>
+          </div>
         </div>
       </div>` : ''}
-    </div>`;
+
+      <div data-site-panel="php" style="display:none">
+        <div class="form-grid">
+          <label class="field span-2"><span class="label">PHP 版本</span>
+            <select class="select" id="f-php">
+              ${phpOptions}
+            </select>
+          </label>
+        </div>
+      </div>
+
+      <div data-site-panel="proxy" style="display:none">
+        <div class="form-grid">
+          <label class="field span-2"><span class="label">转发地址</span>
+            <input class="input mono" id="f-proxy" placeholder="http://127.0.0.1:3000" value="${esc(site?.proxy_to || '')}" />
+          </label>
+        </div>
+      </div>`;
+
     body.querySelector('#f-type').value = site?.type || 'static';
     const phpSel = body.querySelector('#f-php');
     const wantedPHP = site?.php_addr
@@ -269,7 +309,6 @@ export async function render(root, ctx) {
     }
     const templateSel = body.querySelector('#f-template');
     const rewriteInput = body.querySelector('#f-rewrite');
-    const rewriteWrap = body.querySelector('#f-rewrite-wrap');
     const templateByKey = new Map(templates.map((t) => [t.key, t]));
     templateSel.value = site?.template || 'default';
     const initialTpl = templateByKey.get(templateSel.value);
@@ -281,17 +320,17 @@ export async function render(root, ctx) {
     templateSel.addEventListener('change', fillTemplate);
     body.querySelector('#f-rewrite-reset').addEventListener('click', fillTemplate);
 
+    const tabs = [...body.querySelectorAll('[data-site-tab]')];
+    const panels = [...body.querySelectorAll('[data-site-panel]')];
     const typeSel = body.querySelector('#f-type');
-    const proxyWrap = body.querySelector('#f-proxy-wrap');
-    const phpWrap = body.querySelector('#f-php-wrap');
-    const syncType = () => {
-      const t = typeSel.value;
-      proxyWrap.style.display = t === 'proxy' ? '' : 'none';
-      phpWrap.style.display = t === 'php' ? '' : 'none';
-      rewriteWrap.style.display = t === 'proxy' ? 'none' : '';
+    const showTab = (name) => {
+      tabs.forEach((b) => {
+        b.className = `btn ${b.dataset.siteTab === name ? 'btn-primary' : 'btn-ghost'} btn-sm`;
+      });
+      panels.forEach((p) => { p.style.display = p.dataset.sitePanel === name ? '' : 'none'; });
     };
-    typeSel.addEventListener('change', syncType);
-    syncType();
+    tabs.forEach((b) => b.addEventListener('click', () => showTab(b.dataset.siteTab)));
+    showTab('domain');
 
     const domainInput = body.querySelector('#f-domain');
     const rootInput = body.querySelector('#f-root');
@@ -359,10 +398,6 @@ export async function render(root, ctx) {
       size: 'wide',
       body,
       footer: [
-        ...(isEdit ? [{
-          label: '编辑配置文件', icon: 'code', variant: 'btn-ghost',
-          onClick: () => { m.close(); openRawConfig(site); return false; },
-        }] : []),
         { label: '取消', variant: 'btn-ghost' },
         {
           label: isEdit ? '保存修改' : '创建网站', variant: 'btn-primary', icon: 'check',
@@ -408,6 +443,7 @@ export async function render(root, ctx) {
     });
     body.querySelector('#f-cert-apply')?.addEventListener('click', () => { m.close(); openSiteSSLModal(site); });
     body.querySelector('#f-cert-manual')?.addEventListener('click', () => { m.close(); openManualCertModal(site); });
+    body.querySelector('#f-raw-edit')?.addEventListener('click', () => { m.close(); openRawConfig(site); });
   }
 
   async function openSiteSSLModal(site) {
