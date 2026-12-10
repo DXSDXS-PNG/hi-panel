@@ -202,7 +202,7 @@ func (m *Manager) runPHPInstall(job *Job, container string, opts PHPInstallOptio
 		m.mu.Unlock()
 	}
 
-	tag := fmt.Sprintf("hello-panel/php:%s-%s", opts.Version, shortHash(opts.Version+","+strings.Join(exts, ",")))
+	tag := fmt.Sprintf("hello-panel/php:%s-%s", opts.Version, shortHash(opts.Version+","+strings.Join(exts, ",")+",v2"))
 	ctxDir := filepath.Join("/var/lib/hello-panel/php-build", strings.ReplaceAll(tag, "/", "_"))
 	if err := os.MkdirAll(ctxDir, 0o755); err != nil {
 		fail("创建构建目录失败：" + err.Error())
@@ -304,6 +304,7 @@ func phpDockerfile(version string, exts []string) string {
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "FROM php:%s-fpm\n", version)
+	b.WriteString("RUN usermod -u 1000 www-data && groupmod -g 1000 www-data\n")
 	b.WriteString("RUN if [ -f /etc/apt/sources.list.d/debian.sources ]; then \\\n")
 	b.WriteString("      sed -i 's|deb.debian.org|mirrors.tuna.tsinghua.edu.cn|g' /etc/apt/sources.list.d/debian.sources; \\\n")
 	b.WriteString("    elif [ -f /etc/apt/sources.list ]; then \\\n")

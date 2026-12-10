@@ -605,6 +605,12 @@ func (m *Manager) Create(p Params) (string, error) {
 	if err := os.MkdirAll(p.RootPath, 0o755); err != nil {
 		return "", fmt.Errorf("创建网站目录失败：%w", err)
 	}
+	if strings.TrimSpace(p.PHPAddr) != "" {
+		// Docker PHP 镜像里的 www-data 固定为 UID/GID 1000；让网站目录可写，
+		// 否则 WordPress 等程序无法上传文件。
+		_ = os.Chown(p.RootPath, 1000, 1000)
+		_ = os.Chmod(p.RootPath, 0o775)
+	}
 	if err := os.MkdirAll(m.SiteDir(), 0o755); err != nil {
 		return "", fmt.Errorf("Nginx 配置目录不可写：%w", err)
 	}
