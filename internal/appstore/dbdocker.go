@@ -26,12 +26,22 @@ type DBImage struct {
 
 // DBImages 是应用商店提供的数据库版本。
 var DBImages = []DBImage{
+	{Type: "mysql", Version: "5.5", Image: "mysql:5.5"},
+	{Type: "mysql", Version: "5.6", Image: "mysql:5.6"},
 	{Type: "mysql", Version: "5.7", Image: "mysql:5.7"},
 	{Type: "mysql", Version: "8.0", Image: "mysql:8.0"},
 	{Type: "mysql", Version: "8.4", Image: "mysql:8.4"},
+	{Type: "mariadb", Version: "10.1", Image: "mariadb:10.1"},
+	{Type: "mariadb", Version: "10.2", Image: "mariadb:10.2"},
+	{Type: "mariadb", Version: "10.3", Image: "mariadb:10.3"},
+	{Type: "mariadb", Version: "10.4", Image: "mariadb:10.4"},
+	{Type: "mariadb", Version: "10.5", Image: "mariadb:10.5"},
 	{Type: "mariadb", Version: "10.6", Image: "mariadb:10.6"},
+	{Type: "mariadb", Version: "10.10", Image: "mariadb:10.10"},
 	{Type: "mariadb", Version: "10.11", Image: "mariadb:10.11"},
+	{Type: "mariadb", Version: "11.0", Image: "mariadb:11.0"},
 	{Type: "mariadb", Version: "11.4", Image: "mariadb:11.4"},
+	{Type: "mariadb", Version: "11.8", Image: "mariadb:11.8"},
 }
 
 // DBRuntime 是一个由面板创建的 Docker 数据库实例。

@@ -17,7 +17,7 @@ import (
 )
 
 // PHPImages 是支持的 PHP 主版本（官方 php:<ver>-fpm 镜像）。
-var PHPImages = []string{"7.4", "8.0", "8.1", "8.2", "8.3", "8.4"}
+var PHPImages = []string{"5.6", "7.0", "7.1", "7.2", "7.3", "7.4", "8.0", "8.1", "8.2", "8.3", "8.4", "8.5"}
 
 // PHPExtensions 是构建镜像时支持的常用扩展。
 var PHPExtensions = []string{
@@ -225,7 +225,7 @@ func (m *Manager) runPHPInstall(job *Job, container string, opts PHPInstallOptio
 	}
 
 	setProgress(10)
-	tag := fmt.Sprintf("hello-panel/php:%s-%s", opts.Version, shortHash(opts.Version+","+strings.Join(exts, ",")+",v2"))
+	tag := fmt.Sprintf("hello-panel/php:%s-%s", opts.Version, shortHash(opts.Version+","+strings.Join(exts, ",")+",v3"))
 	ctxDir := filepath.Join("/var/lib/hello-panel/php-build", strings.ReplaceAll(tag, "/", "_"))
 	if err := os.MkdirAll(ctxDir, 0o755); err != nil {
 		fail("创建构建目录失败：" + err.Error())
@@ -343,6 +343,21 @@ func (m *Manager) ControlPHP(ctx context.Context, container, action string) (str
 	}
 }
 
+func phpVersionLess(version, target string) bool {
+	parse := func(v string) (int, int) {
+		parts := strings.Split(v, ".")
+		major, _ := strconv.Atoi(parts[0])
+		minor := 0
+		if len(parts) > 1 {
+			minor, _ = strconv.Atoi(parts[1])
+		}
+		return major, minor
+	}
+	am, an := parse(version)
+	bm, bn := parse(target)
+	return am < bm || (am == bm && an < bn)
+}
+
 func phpDockerfile(version string, exts []string) string {
 	apt := []string{"libpng-dev", "libjpeg62-turbo-dev", "libfreetype6-dev", "libzip-dev", "libonig-dev", "libicu-dev"}
 	if containsString(exts, "imagick") {
@@ -353,9 +368,10 @@ func phpDockerfile(version string, exts []string) string {
 	b.WriteString("RUN usermod -u 1000 www-data && groupmod -g 1000 www-data\n")
 	b.WriteString("RUN set -eux; \\\n")
 	b.WriteString("    . /etc/os-release; \\\n")
-	b.WriteString("    if [ \"$VERSION_CODENAME\" = \"bullseye\" ]; then \\\n")
+	b.WriteString("    if [ \"$VERSION_ID\" = \"8\" ] || [ \"$VERSION_ID\" = \"9\" ] || [ \"$VERSION_ID\" = \"10\" ] || [ \"$VERSION_ID\" = \"11\" ]; then \\\n")
 	b.WriteString("      sed -i 's|deb.debian.org|mirrors.aliyun.com/debian-archive|g; s|security.debian.org|mirrors.aliyun.com/debian-archive|g' /etc/apt/sources.list; \\\n")
-	b.WriteString("      echo 'Acquire::Check-Valid-Until \"false\";' > /etc/apt/apt.conf.d/99archive; \\\n")
+	b.WriteString("      sed -i '/-updates/d' /etc/apt/sources.list; \\\n")
+	b.WriteString("      printf '%s\\n' 'Acquire::Check-Valid-Until \"false\";' 'Acquire::AllowInsecureRepositories \"true\";' 'Acquire::AllowDowngradeToInsecureRepositories \"true\";' > /etc/apt/apt.conf.d/99archive; \\\n")
 	b.WriteString("    elif [ -f /etc/apt/sources.list.d/debian.sources ]; then \\\n")
 	b.WriteString("      sed -i 's|deb.debian.org|mirrors.tuna.tsinghua.edu.cn|g' /etc/apt/sources.list.d/debian.sources; \\\n")
 	b.WriteString("    elif [ -f /etc/apt/sources.list ]; then \\\n")
@@ -363,10 +379,14 @@ func phpDockerfile(version string, exts []string) string {
 	b.WriteString("    fi\n")
 	b.WriteString("RUN set -eux; \\\n")
 	b.WriteString("    apt-get update; \\\n")
-	b.WriteString("    apt-get install -y --no-install-recommends $PHPIZE_DEPS " + strings.Join(apt, " ") + "; \\\n")
+	b.WriteString("    apt-get install -y --allow-unauthenticated --no-install-recommends $PHPIZE_DEPS " + strings.Join(apt, " ") + "; \\\n")
 	b.WriteString("    rm -rf /var/lib/apt/lists/*\n")
 	if containsString(exts, "gd") {
-		b.WriteString("RUN docker-php-ext-configure gd --with-freetype --with-jpeg\n")
+		if phpVersionLess(version, "7.4") {
+			b.WriteString("RUN docker-php-ext-configure gd --with-freetype-dir=/usr/include/freetype2 --with-jpeg-dir=/usr/include\n")
+		} else {
+			b.WriteString("RUN docker-php-ext-configure gd --with-freetype --with-jpeg\n")
+		}
 	}
 	var core []string
 	for _, e := range exts {
@@ -380,10 +400,21 @@ func phpDockerfile(version string, exts []string) string {
 		b.WriteString("RUN docker-php-ext-install -j$(nproc) " + strings.Join(core, " ") + "\n")
 	}
 	if containsString(exts, "redis") {
-		b.WriteString("RUN pecl install redis && docker-php-ext-enable redis\n")
+		switch {
+		case phpVersionLess(version, "7.0"):
+			b.WriteString("RUN pecl install redis-4.3.0 && docker-php-ext-enable redis\n")
+		case phpVersionLess(version, "7.4"):
+			b.WriteString("RUN pecl install redis-5.3.7 && docker-php-ext-enable redis\n")
+		default:
+			b.WriteString("RUN pecl install redis && docker-php-ext-enable redis\n")
+		}
 	}
 	if containsString(exts, "imagick") {
-		b.WriteString("RUN pecl install imagick && docker-php-ext-enable imagick\n")
+		if phpVersionLess(version, "7.4") {
+			b.WriteString("RUN pecl install imagick-3.4.4 && docker-php-ext-enable imagick\n")
+		} else {
+			b.WriteString("RUN pecl install imagick && docker-php-ext-enable imagick\n")
+		}
 	}
 	b.WriteString("RUN php -m\n")
 	return b.String()
