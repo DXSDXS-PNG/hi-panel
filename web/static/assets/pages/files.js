@@ -14,6 +14,8 @@ let parent = '';
 let selected = new Set();
 let maxUpload = 0;
 let busy = false;
+let page = 1;
+const pageSize = 20;
 
 export async function render(root, ctx) {
   root.innerHTML = `
@@ -70,26 +72,23 @@ export async function render(root, ctx) {
   input.addEventListener('change', () => {
     const files = [...input.files];
     input.value = '';
-    uploadFiles(files);
+    confirmUpload(files);
   });
 
-  // 拖拽上传
-  let dragDepth = 0;
-  ['dragenter', 'dragover'].forEach((ev) => dropzone.addEventListener(ev, (e) => {
+  // 拖拽文件到整个文件区域
+  const filesCard = document.getElementById('files-card');
+  ['dragenter', 'dragover'].forEach((ev) => filesCard.addEventListener(ev, (e) => {
     e.preventDefault();
-    dragDepth++;
     dropzone.classList.add('drag');
   }));
-  dropzone.addEventListener('dragleave', (e) => {
+  filesCard.addEventListener('dragleave', (e) => {
     e.preventDefault();
-    dragDepth = Math.max(0, dragDepth - 1);
-    if (!dragDepth) dropzone.classList.remove('drag');
+    if (!filesCard.contains(e.relatedTarget)) dropzone.classList.remove('drag');
   });
-  dropzone.addEventListener('drop', (e) => {
+  filesCard.addEventListener('drop', (e) => {
     e.preventDefault();
-    dragDepth = 0;
     dropzone.classList.remove('drag');
-    uploadFiles([...e.dataTransfer.files]);
+    confirmUpload([...e.dataTransfer.files]);
   });
 
   // 表格事件代理
@@ -123,8 +122,9 @@ export async function render(root, ctx) {
     const cb = e.target.closest('input[data-select]');
     if (!cb) return;
     if (cb.dataset.select === 'all') {
-      if (cb.checked) entries.forEach((x) => selected.add(x.path));
-      else selected.clear();
+      const list = pageEntries();
+      if (cb.checked) list.forEach((x) => selected.add(x.path));
+      else list.forEach((x) => selected.delete(x.path));
       renderTable();
       return;
     }
@@ -132,6 +132,13 @@ export async function render(root, ctx) {
     else selected.delete(cb.dataset.select);
     updateSelectionUi();
   });
+
+  function pageEntries() {
+    const total = Math.max(1, Math.ceil(entries.length / pageSize));
+    if (page > total) page = total;
+    const start = (page - 1) * pageSize;
+    return entries.slice(start, start + pageSize);
+  }
 
   function updateSelectionUi() {
     const count = selected.size;
@@ -168,6 +175,7 @@ export async function render(root, ctx) {
       entries = data.entries || [];
       maxUpload = data.max_upload || 0;
       selected = new Set();
+      page = 1;
       renderCrumbs();
       renderRoots();
       renderTable();
@@ -218,10 +226,13 @@ export async function render(root, ctx) {
       tableBox.querySelector('[data-empty-upload]')?.addEventListener('click', () => input.click());
       return;
     }
+    const list = pageEntries();
+    const totalPages = Math.max(1, Math.ceil(entries.length / pageSize));
+    const allChecked = list.length > 0 && list.every((x) => selected.has(x.path));
     tableBox.innerHTML = `
       <table class="table">
         <thead><tr>
-          <th style="width:34px"><input type="checkbox" data-select="all" /></th>
+          <th style="width:34px"><input type="checkbox" data-select="all" ${allChecked ? 'checked' : ''} /></th>
           <th>名称</th>
           <th class="num hide-sm">大小</th>
           <th class="hide-sm">权限</th>
@@ -229,9 +240,24 @@ export async function render(root, ctx) {
           <th style="width:110px"></th>
         </tr></thead>
         <tbody>
-          ${entries.map((entry) => rowHtml(entry)).join('')}
+          ${list.map((entry) => rowHtml(entry)).join('')}
         </tbody>
-      </table>`;
+      </table>
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 14px;border-top:1px solid var(--line)">
+        <span class="tiny muted">共 ${entries.length} 项，第 ${page} / ${totalPages} 页</span>
+        <span style="margin-left:auto;display:flex;gap:6px">
+          <button class="btn btn-ghost btn-sm" type="button" data-page="prev" ${page <= 1 ? 'disabled' : ''}>上一页</button>
+          <button class="btn btn-ghost btn-sm" type="button" data-page="next" ${page >= totalPages ? 'disabled' : ''}>下一页</button>
+        </span>
+      </div>`;
+    tableBox.querySelectorAll('[data-page]').forEach((b) => {
+      b.addEventListener('click', () => {
+        page += b.dataset.page === 'next' ? 1 : -1;
+        selected.clear();
+        renderTable();
+        updateSelectionUi();
+      });
+    });
     updateSelectionUi();
   }
 
@@ -446,6 +472,34 @@ export async function render(root, ctx) {
     document.body.appendChild(a);
     a.click();
     a.remove();
+  }
+
+  function confirmUpload(files) {
+    if (!files.length) return;
+    const tooBig = files.find((f) => maxUpload && f.size > maxUpload);
+    if (tooBig) {
+      toast(`「${tooBig.name}」超过单文件上限 ${fmtBytes(maxUpload)}`, 'error');
+      return;
+    }
+    const body = document.createElement('div');
+    body.innerHTML = `<div class="table-wrap"><table class="table">
+      <thead><tr><th>文件</th><th class="num">大小</th></tr></thead>
+      <tbody>${files.map((f) => `<tr><td class="mono">${esc(f.name)}</td><td class="num">${fmtBytes(f.size)}</td></tr>`).join('')}</tbody>
+    </table></div>`;
+    const m = modal({
+      title: '上传文件',
+      body,
+      footer: [
+        { label: '取消', variant: 'btn-ghost' },
+        {
+          label: `上传 ${files.length} 个文件`, variant: 'btn-primary', icon: 'upload',
+          onClick: () => {
+            m.close();
+            uploadFiles(files);
+          },
+        },
+      ],
+    });
   }
 
   async function uploadFiles(files) {
