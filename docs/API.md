@@ -136,7 +136,7 @@ curl -kb /tmp/hp.cookie -k -H "X-CSRF-Token: $CSRF" \
 | 方法 | 路径 | 说明 |
 |---|---|---|
 | GET | `/api/ssl` | 证书列表、可用性、CA 选项、可申请域名 |
-| POST | `/api/ssl/issue` | `{domain, method:"http01", ca, webroot}`；24 小时/域名限流 |
+| POST | `/api/ssl/issue` | `{domain, method:"http01", ca, webroot}`；成功签发后 24 小时/域名限流，失败后 5 分钟可重试 |
 | POST | `/api/ssl/renew` | `{domain, force}` |
 | POST | `/api/ssl/install-acme` | `{email}` 安装 acme.sh |
 | GET | `/api/ssl/check-domain?domain=` | 检查域名是否解析到本机 |
@@ -194,7 +194,7 @@ Origin: https://<面板地址>   （必须与 Host 一致）
 | 限制 | 值 |
 |---|---|
 | 登录失败 | 5 次 / 10 分钟锁定（按 IP） |
-| 证书申请 | 1 次 / 域名 / 24 小时 |
+| 证书申请 | 成功签发后 1 次 / 域名 / 24 小时；失败后 5 分钟内不可重试 |
 | 单文件上传 | 默认 2GB（`max_upload_mb`） |
 | 在线编辑 | 2MB（超过提示下载编辑） |
 | JSON 请求体 | 2MB |

@@ -7,6 +7,7 @@
 // 测试内容：登录 / 改密 / 概览 / 文件管理 / 站点 / 证书 / 计划任务 / 日志 / 终端 WebSocket。
 
 import net from 'node:net';
+import tls from 'node:tls';
 import crypto from 'node:crypto';
 
 const BASE = process.env.HP_BASE || 'http://127.0.0.1:8888';
@@ -186,8 +187,8 @@ async function main() {
 function testTerminal() {
   return new Promise((resolve, reject) => {
     const u = new URL(BASE);
+    const secure = u.protocol === 'https:';
     const key = crypto.randomBytes(16).toString('base64');
-    const sock = net.connect(Number(u.port) || 80, u.hostname);
     let handshakeDone = false;
     let buffer = Buffer.alloc(0);
     let output = '';
@@ -202,16 +203,27 @@ function testTerminal() {
       resolve({ ok, note });
     };
 
-    sock.on('connect', () => {
-      const path = '/api/terminal/ws';
+    const onConnect = () => {
       sock.write(
-        `GET ${path} HTTP/1.1\r\n` +
+        `GET /api/terminal/ws HTTP/1.1\r\n` +
         `Host: ${u.host}\r\n` +
         `Upgrade: websocket\r\nConnection: Upgrade\r\n` +
         `Sec-WebSocket-Key: ${key}\r\nSec-WebSocket-Version: 13\r\n` +
         `Origin: ${u.origin}\r\nCookie: ${cookieHeader()}\r\n\r\n`,
       );
-    });
+    };
+
+    const tlsOptions = {
+      host: u.hostname,
+      port: Number(u.port) || 443,
+      rejectUnauthorized: false,
+    };
+    if (!net.isIP(u.hostname)) {
+      tlsOptions.servername = u.hostname;
+    }
+    const sock = secure
+      ? tls.connect(tlsOptions, onConnect)
+      : net.connect(Number(u.port) || 80, u.hostname, onConnect);
 
     sock.on('data', (chunk) => {
       buffer = Buffer.concat([buffer, chunk]);

@@ -310,6 +310,10 @@ func acmeHint(output string) string {
 	switch {
 	case strings.Contains(low, "dns problem"), strings.Contains(low, "nxdomain"):
 		return "域名解析失败。请先到域名服务商把域名 A 记录解析到这台服务器的公网 IP，等待 5 分钟后再试"
+	case strings.Contains(low, "connection reset"), strings.Contains(low, "econnreset"):
+		return "CA 验证连接被重置：可能是安全组、云防火墙、WAF 拦截了境外验证节点，或 80 端口没有对全网开放。请检查安全组 / 宝塔防火墙 / WAF，必要时换一个 CA 或域名"
+	case strings.Contains(low, "retryafter="), strings.Contains(low, "too many pending"):
+		return "CA 暂时限制了该域名的验证（返回了较长的重试时间）。请稍后重试，或换一个域名 / 证书机构"
 	case strings.Contains(low, "timeout"), strings.Contains(low, "connection refused"):
 		return "CA 无法访问你的网站。请检查：① 安全组是否放行 80 端口 ② 网站是否能正常打开 ③ 域名解析是否生效"
 	case strings.Contains(low, "too many"), strings.Contains(low, "rate limit"):

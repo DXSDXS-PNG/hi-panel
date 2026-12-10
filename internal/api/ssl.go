@@ -103,6 +103,24 @@ func (s *Server) handleSSLIssue(w http.ResponseWriter, r *http.Request) {
 	if req.Method == "" {
 		req.Method = "http01"
 	}
+	if req.CA != "" {
+		ca := strings.ToLower(strings.TrimSpace(req.CA))
+		switch ca {
+		case "letsencrypt", "zerossl", "buypass", "google":
+		default:
+			fail(w, http.StatusBadRequest, CodeBadRequest, "不支持的证书机构")
+			return
+		}
+		if s.Cfg.Acme.CA != ca {
+			s.Cfg.Acme.CA = ca
+			s.Cfg.Acme.Server = ""
+			if err := s.Cfg.Save(s.CfgPath); err != nil {
+				fail(w, http.StatusInternalServerError, CodeInternal, "保存证书机构设置失败："+err.Error())
+				return
+			}
+			s.SSL = sslcert.New(s.Cfg.Acme, filepath.Join(s.Cfg.DataDir, "certs"))
+		}
+	}
 	if ok, msg := s.SSL.Available(); !ok {
 		fail(w, http.StatusBadRequest, CodeFeatureOff, msg)
 		return
@@ -111,23 +129,37 @@ func (s *Server) handleSSLIssue(w http.ResponseWriter, r *http.Request) {
 	var site store.Site
 	found := false
 	var lastApply time.Time
+	var existing *store.Cert
 	_ = s.Store.View(func(st *store.State) error {
 		if v := store.FindSite(st, req.Domain); v != nil {
 			site = *v
 			found = true
 		}
 		lastApply = st.SSLApply[req.Domain]
+		if c := store.FindCert(st, req.Domain); c != nil {
+			cp := *c
+			existing = &cp
+		}
 		return nil
 	})
 	if !found {
 		fail(w, http.StatusBadRequest, CodeBadRequest, "请先在「网站」里创建这个域名的站点，再申请证书")
 		return
 	}
+	// 成功签发后同一域名 24 小时内不再申请，避免打爆 CA 配额；
+	// 失败时只做 5 分钟冷却，方便用户修正 DNS/防火墙后立即重试。
 	if time.Since(lastApply) < 24*time.Hour {
 		left := 24*time.Hour - time.Since(lastApply)
 		fail(w, http.StatusTooManyRequests, CodeTooMany,
-			fmt.Sprintf("同一域名 24 小时内只能申请一次，请在 %d 小时后再试（避免触发 CA 限流）", int(left.Hours())+1))
+			fmt.Sprintf("同一域名 24 小时内只能成功申请一次，请在 %d 小时后再试（避免触发 CA 限流）", int(left.Hours())+1))
 		return
+	}
+	if existing != nil && existing.FailCount > 0 && existing.LastTryAt != nil {
+		if since := time.Since(*existing.LastTryAt); since < 5*time.Minute {
+			fail(w, http.StatusTooManyRequests, CodeTooMany,
+				fmt.Sprintf("上次申请失败，请 %d 分钟后再试", int((5*time.Minute-since).Minutes())+1))
+			return
+		}
 	}
 	webroot := strings.TrimSpace(req.Webroot)
 	if webroot == "" {
@@ -137,12 +169,11 @@ func (s *Server) handleSSLIssue(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, CodeBadRequest, "网站根目录不存在："+webroot)
 		return
 	}
-	// 记录尝试时间，无论成功失败都限制 24 小时一次
-	_ = s.Store.Update(func(state *store.State) error {
-		state.SSLApply[req.Domain] = time.Now()
-		return nil
-	})
 
+	ca := strings.ToLower(strings.TrimSpace(req.CA))
+	if ca == "" {
+		ca = s.Cfg.Acme.CA
+	}
 	cur := s.current(r)
 	certPath, keyPath, expire, log, err := s.SSL.Issue(req.Domain, req.Method, webroot)
 	if err != nil {
@@ -151,16 +182,19 @@ func (s *Server) handleSSLIssue(w http.ResponseWriter, r *http.Request) {
 			Target: req.Domain, IP: s.clientIP(r), OK: false, Msg: err.Error(),
 		})
 		_ = s.Store.Update(func(state *store.State) error {
+			now := time.Now()
 			c := store.FindCert(state, req.Domain)
 			if c == nil {
 				state.Certs = append(state.Certs, store.Cert{
-					Domain: req.Domain, CA: req.CA, Method: req.Method,
+					Domain: req.Domain, CA: ca, Method: req.Method,
 					AutoRenew: true, FailCount: 1, LastError: err.Error(),
-					IssuedAt: time.Now(),
+					IssuedAt: now, LastTryAt: &now,
 				})
 			} else {
 				c.FailCount++
 				c.LastError = err.Error()
+				c.CA = ca
+				c.LastTryAt = &now
 			}
 			return nil
 		})
@@ -173,10 +207,6 @@ func (s *Server) handleSSLIssue(w http.ResponseWriter, r *http.Request) {
 	if err := s.applySiteSSL(req.Domain); err != nil {
 		warning = "证书已签发，但自动启用 HTTPS 失败：" + err.Error() + "，请到「网站」里手动检查配置"
 	}
-	ca := req.CA
-	if ca == "" {
-		ca = s.Cfg.Acme.CA
-	}
 	_ = s.Store.Update(func(state *store.State) error {
 		c := store.FindCert(state, req.Domain)
 		if c == nil {
@@ -185,6 +215,7 @@ func (s *Server) handleSSLIssue(w http.ResponseWriter, r *http.Request) {
 			c = &state.Certs[len(state.Certs)-1]
 		}
 		now := time.Now()
+		state.SSLApply[req.Domain] = now
 		c.CA = ca
 		c.Method = req.Method
 		c.IssuedAt = now
