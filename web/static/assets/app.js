@@ -9,7 +9,9 @@ import { listTasks, subscribeTasks } from './tasks.js';
 import * as overviewPage from './pages/overview.js';
 import * as filesPage from './pages/files.js';
 import * as sitesPage from './pages/sites.js';
+import * as databasesPage from './pages/databases.js';
 import * as sslPage from './pages/ssl.js';
+import * as trashPage from './pages/trash.js';
 import * as appstorePage from './pages/appstore.js';
 import * as systemPage from './pages/system.js';
 import * as tasksPage from './pages/tasks.js';
@@ -21,12 +23,14 @@ const appEl = document.getElementById('app');
 
 const PAGES = [
   { key: 'overview', label: '概览', icon: 'overview', group: '常用', page: overviewPage },
-  { key: 'files', label: '文件', icon: 'folder', group: '常用', page: filesPage },
   { key: 'sites', label: '网站', icon: 'globe', group: '常用', page: sitesPage },
+  { key: 'databases', label: '数据库', icon: 'database', group: '常用', page: databasesPage },
   { key: 'ssl', label: 'SSL 证书', icon: 'shield', group: '常用', page: sslPage },
+  { key: 'files', label: '文件', icon: 'folder', group: '常用', page: filesPage },
+  { key: 'trash', label: '回收站', icon: 'trash', group: '常用', page: trashPage },
   { key: 'appstore', label: '应用商店', icon: 'box', group: '运维', page: appstorePage },
-  { key: 'system', label: '进程与服务', icon: 'activity', group: '运维', page: systemPage },
   { key: 'tasks', label: '计划任务', icon: 'clock', group: '运维', page: tasksPage },
+  { key: 'system', label: '进程与服务', icon: 'activity', group: '运维', page: systemPage },
   { key: 'logs', label: '日志', icon: 'file-text', group: '运维', page: logsPage },
   { key: 'terminal', label: '终端', icon: 'terminal', group: '运维', page: terminalPage },
   { key: 'settings', label: '设置', icon: 'settings', group: '其他', page: settingsPage },

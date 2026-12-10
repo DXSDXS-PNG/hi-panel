@@ -403,7 +403,7 @@ export async function render(root, ctx) {
     if (!ok) return;
     try {
       const res = await api.remove(list.map((x) => x.path));
-      toast(res?.deleted ? `已删除 ${res.deleted} 项` : '已删除');
+      toast(res?.deleted ? `已移入回收站 ${res.deleted} 项` : '已移入回收站');
       if (res?.failures?.length) {
         setAlert(`<div class="notice warn">${icon('alert', 18)}<div>${
           res.failures.map((f) => `${esc(f.path)}：${esc(f.msg)}`).join('<br>')

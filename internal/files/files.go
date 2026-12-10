@@ -8,6 +8,7 @@
 package files
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -455,6 +456,132 @@ func sanitizeName(name string) string {
 }
 
 // userFriendlyErr 把裸系统错误翻译成小白能看懂的中文。
+type trashMeta struct {
+	ID        string    `json:"id"`
+	Name      string    `json:"name"`
+	Original  string    `json:"original"`
+	Dir       bool      `json:"dir"`
+	Size      int64     `json:"size"`
+	DeletedAt time.Time `json:"deleted_at"`
+}
+
+// TrashEntry 是回收站中的一项。
+type TrashEntry struct {
+	ID        string    `json:"id"`
+	Name      string    `json:"name"`
+	Original  string    `json:"original"`
+	Dir       bool      `json:"dir"`
+	Size      int64     `json:"size"`
+	DeletedAt time.Time `json:"deleted_at"`
+}
+
+func (m *Manager) trashDir() string {
+	return filepath.Join(m.dataDir, "trash")
+}
+
+// MoveToTrash 把文件或目录移入回收站。
+func (m *Manager) MoveToTrash(p string) error {
+	abs, err := m.Resolve(p)
+	if err != nil {
+		return err
+	}
+	if m.IsProtected(abs) {
+		return ErrForbidden
+	}
+	st, err := os.Lstat(abs)
+	if err != nil {
+		return userFriendlyErr(err)
+	}
+	id := fmt.Sprintf("%d", time.Now().UnixNano())
+	dir := filepath.Join(m.trashDir(), id)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return userFriendlyErr(err)
+	}
+	meta := trashMeta{
+		ID: id, Name: filepath.Base(abs), Original: abs,
+		Dir: st.IsDir(), Size: st.Size(), DeletedAt: time.Now(),
+	}
+	payload := filepath.Join(dir, "payload")
+	if err := os.Rename(abs, payload); err != nil {
+		_ = os.RemoveAll(dir)
+		return userFriendlyErr(err)
+	}
+	data, _ := json.Marshal(meta)
+	if err := os.WriteFile(filepath.Join(dir, "meta.json"), data, 0o600); err != nil {
+		_ = os.Rename(payload, abs)
+		_ = os.RemoveAll(dir)
+		return userFriendlyErr(err)
+	}
+	return nil
+}
+
+// ListTrash 返回回收站内容。
+func (m *Manager) ListTrash() []TrashEntry {
+	des, err := os.ReadDir(m.trashDir())
+	if err != nil {
+		return nil
+	}
+	out := make([]TrashEntry, 0, len(des))
+	for _, de := range des {
+		if !de.IsDir() {
+			continue
+		}
+		data, err := os.ReadFile(filepath.Join(m.trashDir(), de.Name(), "meta.json"))
+		if err != nil {
+			continue
+		}
+		var meta trashMeta
+		if err := json.Unmarshal(data, &meta); err != nil {
+			continue
+		}
+		out = append(out, TrashEntry{ID: meta.ID, Name: meta.Name, Original: meta.Original, Dir: meta.Dir, Size: meta.Size, DeletedAt: meta.DeletedAt})
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].DeletedAt.After(out[j].DeletedAt) })
+	return out
+}
+
+// RestoreTrash 把项目恢复到原路径。
+func (m *Manager) RestoreTrash(id string) error {
+	dir := filepath.Join(m.trashDir(), filepath.Base(id))
+	data, err := os.ReadFile(filepath.Join(dir, "meta.json"))
+	if err != nil {
+		return errors.New("回收站项目不存在")
+	}
+	var meta trashMeta
+	if err := json.Unmarshal(data, &meta); err != nil {
+		return errors.New("回收站项目已损坏")
+	}
+	parent := filepath.Dir(meta.Original)
+	if _, err := m.Resolve(parent); err != nil {
+		return errors.New("原目录已不存在，无法恢复")
+	}
+	if _, err := os.Lstat(meta.Original); err == nil {
+		return errors.New("原路径已有同名文件，无法恢复")
+	}
+	if err := os.Rename(filepath.Join(dir, "payload"), meta.Original); err != nil {
+		return userFriendlyErr(err)
+	}
+	_ = os.RemoveAll(dir)
+	return nil
+}
+
+// PurgeTrash 永久删除一个回收站项目。
+func (m *Manager) PurgeTrash(id string) error {
+	return os.RemoveAll(filepath.Join(m.trashDir(), filepath.Base(id)))
+}
+
+// EmptyTrash 清空回收站。
+func (m *Manager) EmptyTrash() error {
+	des, err := os.ReadDir(m.trashDir())
+	if err != nil {
+		return nil
+	}
+	for _, de := range des {
+		_ = os.RemoveAll(filepath.Join(m.trashDir(), de.Name()))
+	}
+	return nil
+}
+
 func userFriendlyErr(err error) error {
 	if err == nil {
 		return nil

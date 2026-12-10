@@ -181,8 +181,8 @@ func (s *Server) handleFileDelete(w http.ResponseWriter, r *http.Request) {
 	var failures []failure
 	deleted := 0
 	for _, p := range req.Paths {
-		err := s.Files.Remove(p)
-		s.auditWrite(cur.user.Username, "file_delete", p, r, err)
+		err := s.Files.MoveToTrash(p)
+		s.auditWrite(cur.user.Username, "file_trash", p, r, err)
 		if err != nil {
 			failures = append(failures, failure{Path: p, Msg: err.Error()})
 			continue
@@ -193,7 +193,7 @@ func (s *Server) handleFileDelete(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, CodeBadRequest, failures[0].Msg)
 		return
 	}
-	okMsg(w, "已删除 "+fmt.Sprint(deleted)+" 项", map[string]any{"deleted": deleted, "failures": failures})
+	okMsg(w, "已移入回收站", map[string]any{"deleted": deleted, "failures": failures})
 }
 
 func (s *Server) handleFileUpload(w http.ResponseWriter, r *http.Request) {
@@ -293,6 +293,53 @@ func (s *Server) handleFileExtract(w http.ResponseWriter, r *http.Request) {
 	okMsg(w, fmt.Sprintf("解压完成，共 %d 个文件", n), map[string]any{"dest": dest, "count": n})
 }
 
+func (s *Server) handleTrashList(w http.ResponseWriter, r *http.Request) {
+	ok(w, map[string]any{"items": s.Files.ListTrash()})
+}
+
+type trashReq struct {
+	ID string `json:"id"`
+}
+
+func (s *Server) handleTrashRestore(w http.ResponseWriter, r *http.Request) {
+	var req trashReq
+	if err := decodeJSON(w, r, &req); err != nil {
+		failErr(w, http.StatusBadRequest, err)
+		return
+	}
+	if err := s.Files.RestoreTrash(req.ID); err != nil {
+		fail(w, http.StatusBadRequest, CodeBadRequest, err.Error())
+		return
+	}
+	cur := s.current(r)
+	s.auditWrite(cur.user.Username, "trash_restore", req.ID, r, nil)
+	okMsg(w, "已恢复到原位置", nil)
+}
+
+func (s *Server) handleTrashPurge(w http.ResponseWriter, r *http.Request) {
+	var req trashReq
+	if err := decodeJSON(w, r, &req); err != nil {
+		failErr(w, http.StatusBadRequest, err)
+		return
+	}
+	if err := s.Files.PurgeTrash(req.ID); err != nil {
+		fail(w, http.StatusBadRequest, CodeBadRequest, err.Error())
+		return
+	}
+	cur := s.current(r)
+	s.auditWrite(cur.user.Username, "trash_purge", req.ID, r, nil)
+	okMsg(w, "已永久删除", nil)
+}
+
+func (s *Server) handleTrashEmpty(w http.ResponseWriter, r *http.Request) {
+	if err := s.Files.EmptyTrash(); err != nil {
+		fail(w, http.StatusBadRequest, CodeBadRequest, err.Error())
+		return
+	}
+	cur := s.current(r)
+	s.auditWrite(cur.user.Username, "trash_empty", "", r, nil)
+	okMsg(w, "回收站已清空", nil)
+}
 func (s *Server) auditWrite(user, action, target string, r *http.Request, err error) {
 	s.Audit.Log(store.AuditEntry{
 		Time: time.Now(), User: user, Action: action, Target: target,
