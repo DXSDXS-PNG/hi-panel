@@ -1,0 +1,73 @@
+package api
+
+import (
+	"net/http"
+	"strings"
+)
+
+func (s *Server) handleApps(w http.ResponseWriter, r *http.Request) {
+	apps, pm := s.Apps.List(r.Context())
+	ok(w, map[string]any{
+		"apps":            apps,
+		"package_manager": pm,
+		"jobs":            s.Apps.Jobs(),
+	})
+}
+
+type appInstallReq struct {
+	ID string `json:"id"`
+}
+
+func (s *Server) handleAppInstall(w http.ResponseWriter, r *http.Request) {
+	var req appInstallReq
+	if err := decodeJSON(w, r, &req); err != nil {
+		failErr(w, http.StatusBadRequest, err)
+		return
+	}
+	req.ID = strings.TrimSpace(req.ID)
+	job, err := s.Apps.StartInstall(req.ID)
+	cur := s.current(r)
+	s.auditWrite(cur.user.Username, "app_install", req.ID, r, err)
+	if err != nil {
+		fail(w, http.StatusBadRequest, CodeCommand, err.Error())
+		return
+	}
+	okMsg(w, "安装任务已开始", map[string]any{"job_id": job.ID})
+}
+
+func (s *Server) handleAppJob(w http.ResponseWriter, r *http.Request) {
+	id := strings.TrimSpace(r.URL.Query().Get("id"))
+	if id == "" {
+		fail(w, http.StatusBadRequest, CodeBadRequest, "缺少任务 id")
+		return
+	}
+	job, found := s.Apps.Job(id)
+	if !found {
+		fail(w, http.StatusNotFound, CodeNotFound, "任务不存在或已过期")
+		return
+	}
+	ok(w, job)
+}
+
+type appControlReq struct {
+	ID     string `json:"id"`
+	Action string `json:"action"`
+}
+
+func (s *Server) handleAppControl(w http.ResponseWriter, r *http.Request) {
+	var req appControlReq
+	if err := decodeJSON(w, r, &req); err != nil {
+		failErr(w, http.StatusBadRequest, err)
+		return
+	}
+	req.ID = strings.TrimSpace(req.ID)
+	req.Action = strings.TrimSpace(req.Action)
+	out, err := s.Apps.Control(r.Context(), req.ID, req.Action)
+	cur := s.current(r)
+	s.auditWrite(cur.user.Username, "app_"+req.Action, req.ID, r, err)
+	if err != nil {
+		failData(w, http.StatusBadRequest, CodeCommand, err.Error(), map[string]any{"log": out})
+		return
+	}
+	okMsg(w, "操作成功", map[string]any{"log": out})
+}

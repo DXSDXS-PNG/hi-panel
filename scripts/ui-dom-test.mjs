@@ -287,7 +287,7 @@ try {
 
   const pages = [
     ['overview', '概览'], ['files', '文件'], ['sites', '网站'], ['ssl', 'SSL 证书'],
-    ['system', '进程与服务'], ['tasks', '计划任务'], ['logs', '日志'],
+    ['appstore', '应用商店'], ['system', '进程与服务'], ['tasks', '计划任务'], ['logs', '日志'],
     ['terminal', '终端'], ['settings', '设置'],
   ];
   for (const [key, label] of pages) {

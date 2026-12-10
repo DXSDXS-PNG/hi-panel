@@ -134,6 +134,11 @@ export const api = {
   settings: () => request('/api/settings'),
   saveSettings: (data) => request('/api/settings', { method: 'POST', body: data }),
 
+  apps: () => request('/api/apps'),
+  installApp: (id) => request('/api/apps/install', { method: 'POST', body: { id } }),
+  appJob: (id) => request(`/api/apps/job?id=${encodeURIComponent(id)}`),
+  controlApp: (id, action) => request('/api/apps/control', { method: 'POST', body: { id, action } }),
+
   terminalInfo: () => request('/api/terminal/info'),
 };
 

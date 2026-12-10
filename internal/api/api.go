@@ -17,6 +17,7 @@ import (
 	"sync"
 	"time"
 
+	"hellopanel/internal/appstore"
 	"hellopanel/internal/auth"
 	"hellopanel/internal/config"
 	"hellopanel/internal/cronjob"
@@ -40,6 +41,7 @@ type Server struct {
 	Sys     *sysinfo.Collector
 	Sites   *sites.Manager
 	SSL     *sslcert.Manager
+	Apps    *appstore.Manager
 	Cron    *cronjob.Manager
 	Limiter *auth.Limiter
 
@@ -73,6 +75,7 @@ func New(cfg *config.Config, cfgPath string, st *store.Store, auditor *store.Aud
 	s.Sys = sysinfo.New(2*time.Second, 150)
 	s.Sites = sites.New(cfg.Nginx, cfg.WebRoot, cfg.AllowedRoots)
 	s.SSL = sslcert.New(cfg.Acme, filepath.Join(cfg.DataDir, "certs"))
+	s.Apps = appstore.New()
 	s.Cron = cronjob.New("/etc/cron.d/hello-panel")
 	s.mux = s.routes()
 	return s, nil
@@ -122,6 +125,12 @@ func (s *Server) routes() *http.ServeMux {
 	mux.Handle("GET /api/system/docker", s.authed(s.handleDockerList))
 	mux.Handle("POST /api/system/docker/action", s.authed(s.handleDockerAction))
 	mux.Handle("GET /api/system/docker/logs", s.authed(s.handleDockerLogs))
+
+	// 应用商店（运行环境）
+	mux.Handle("GET /api/apps", s.authed(s.handleApps))
+	mux.Handle("POST /api/apps/install", s.authed(s.handleAppInstall))
+	mux.Handle("GET /api/apps/job", s.authed(s.handleAppJob))
+	mux.Handle("POST /api/apps/control", s.authed(s.handleAppControl))
 	mux.Handle("GET /api/system/info", s.authed(s.handleSystemInfo))
 
 	mux.Handle("GET /api/files", s.authed(s.handleFileList))

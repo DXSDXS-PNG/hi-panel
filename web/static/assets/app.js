@@ -9,6 +9,7 @@ import * as overviewPage from './pages/overview.js';
 import * as filesPage from './pages/files.js';
 import * as sitesPage from './pages/sites.js';
 import * as sslPage from './pages/ssl.js';
+import * as appstorePage from './pages/appstore.js';
 import * as systemPage from './pages/system.js';
 import * as tasksPage from './pages/tasks.js';
 import * as logsPage from './pages/logs.js';
@@ -22,6 +23,7 @@ const PAGES = [
   { key: 'files', label: '文件', icon: 'folder', desc: '上传、下载、在线编辑', group: '常用', page: filesPage },
   { key: 'sites', label: '网站', icon: 'globe', desc: '一键建站与 Nginx 配置', group: '常用', page: sitesPage },
   { key: 'ssl', label: 'SSL 证书', icon: 'shield', desc: '免费 DV 证书与自动续签', group: '常用', page: sslPage },
+  { key: 'appstore', label: '应用商店', icon: 'box', desc: '安装 Nginx / PHP / 数据库 / Redis', group: '运维', page: appstorePage },
   { key: 'system', label: '进程与服务', icon: 'activity', desc: '服务、进程、端口、Docker', group: '运维', page: systemPage },
   { key: 'tasks', label: '计划任务', icon: 'clock', desc: '定时执行命令', group: '运维', page: tasksPage },
   { key: 'logs', label: '日志', icon: 'file-text', desc: '查看服务与网站日志', group: '运维', page: logsPage },

@@ -377,36 +377,79 @@ func indent(s, prefix string) string {
 }
 
 func (m *Manager) phpSocket(version string) string {
+	sockets := phpSockets()
 	if version != "" {
-		for _, v := range DetectPHP() {
-			if v == version {
-				return "unix:/run/php/php" + v + "-fpm.sock"
-			}
+		if p, ok := sockets[version]; ok {
+			return "unix:" + p
 		}
 	}
-	if vs := DetectPHP(); len(vs) > 0 {
-		return "unix:/run/php/php" + vs[0] + "-fpm.sock"
+	if len(sockets) > 0 {
+		keys := make([]string, 0, len(sockets))
+		for v := range sockets {
+			keys = append(keys, v)
+		}
+		sort.Slice(keys, func(i, j int) bool { return versionLess(keys[j], keys[i]) })
+		return "unix:" + sockets[keys[0]]
+	}
+	if version != "" {
+		return "unix:/run/php/php" + version + "-fpm.sock"
 	}
 	return "127.0.0.1:9000"
 }
 
 // DetectPHP 返回服务器上已安装的 PHP-FPM 版本（新 → 旧）。
 func DetectPHP() []string {
-	matches, _ := filepath.Glob("/run/php/php*-fpm.sock")
-	seen := map[string]bool{}
-	var out []string
-	for _, p := range matches {
-		base := filepath.Base(p)
-		v := strings.TrimSuffix(strings.TrimPrefix(base, "php"), "-fpm.sock")
-		if v != "" && !seen[v] {
-			seen[v] = true
-			out = append(out, v)
-		}
+	sockets := phpSockets()
+	out := make([]string, 0, len(sockets))
+	for v := range sockets {
+		out = append(out, v)
 	}
 	sort.Slice(out, func(i, j int) bool {
 		return versionLess(out[j], out[i])
 	})
 	return out
+}
+
+// phpSockets 汇总常见 PHP-FPM socket 布局：
+// Debian/Ubuntu、RHEL 系、以及宝塔的 /tmp/php-cgi-83.sock。
+func phpSockets() map[string]string {
+	out := map[string]string{}
+	add := func(version, path string) {
+		if version == "" || path == "" {
+			return
+		}
+		if _, exists := out[version]; !exists {
+			out[version] = path
+		}
+	}
+	for _, p := range glob("/run/php/php*-fpm.sock") {
+		v := strings.TrimSuffix(strings.TrimPrefix(filepath.Base(p), "php"), "-fpm.sock")
+		add(v, p)
+	}
+	for _, p := range glob("/tmp/php-cgi-*.sock") {
+		digits := strings.TrimSuffix(strings.TrimPrefix(filepath.Base(p), "php-cgi-"), ".sock")
+		if len(digits) >= 2 {
+			add(digits[:1]+"."+digits[1:], p)
+		}
+	}
+	for _, p := range glob("/run/php-fpm/*.sock") {
+		add(phpVersionFromBinary(), p)
+	}
+	return out
+}
+
+func phpVersionFromBinary() string {
+	res := svc.Run(context.Background(), 3*time.Second, "php-fpm", "-v")
+	re := regexp.MustCompile(`PHP\s+([0-9]+\.[0-9]+)`)
+	if m := re.FindStringSubmatch(res.Stdout + " " + res.Stderr); len(m) == 2 {
+		return m[1]
+	}
+	return "default"
+}
+
+func glob(pattern string) []string {
+	matches, _ := filepath.Glob(pattern)
+	return matches
 }
 
 func versionLess(a, b string) bool {

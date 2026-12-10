@@ -119,7 +119,7 @@ curl -kb /tmp/hp.cookie -k -H "X-CSRF-Token: $CSRF" \
 | 方法 | 路径 | 说明 |
 |---|---|---|
 | GET | `/api/sites` | 站点列表 + Nginx 状态 + 伪静态模板 |
-| POST | `/api/sites` | 建站 `{domain, root_path, type, proxy_to, php_version, template, custom, remark}` |
+| POST | `/api/sites` | 建站 `{domain, root_path, type, proxy_to, php_version, template, rewrite, custom, remark}` |
 | POST | `/api/sites/update` | 修改站点（域名不可改） |
 | POST | `/api/sites/delete` | `{domain, remove_root, confirm}` |
 | POST | `/api/sites/toggle` | `{domain, enabled}` |
@@ -129,7 +129,7 @@ curl -kb /tmp/hp.cookie -k -H "X-CSRF-Token: $CSRF" \
 | POST | `/api/sites/import` | `{domain, root}` 导入已有站点 |
 | POST | `/api/sites/reload` | 手动测试并重载 Nginx |
 
-`type`：`static` / `php` / `proxy`；`template`：`default` / `wordpress` / `thinkphp` / `laravel`。
+`type`：`static` / `php` / `proxy`；`template`：`default` / `wordpress` / `discuz` / `custom` 等 20+ 个，`rewrite` 可覆盖模板内容。
 
 ## 7. 证书
 
@@ -140,6 +140,17 @@ curl -kb /tmp/hp.cookie -k -H "X-CSRF-Token: $CSRF" \
 | POST | `/api/ssl/renew` | `{domain, force}` |
 | POST | `/api/ssl/install-acme` | `{email}` 安装 acme.sh |
 | GET | `/api/ssl/check-domain?domain=` | 检查域名是否解析到本机 |
+
+### 应用商店
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/api/apps` | 运行环境列表、包管理器、最近安装任务 |
+| POST | `/api/apps/install` | `{id}`，启动异步安装，返回 `job_id` |
+| GET | `/api/apps/job?id=` | 查询安装任务状态与日志 |
+| POST | `/api/apps/control` | `{id, action}`，action 为 `start` / `stop` / `restart` |
+
+`id`：`nginx` / `php` / `mariadb` / `redis`。安装只调用 apt / dnf / yum，不编译源码；由宝塔等外部面板管理的服务会标记为 `external`，面板不接管。
 
 ## 8. 计划任务
 
