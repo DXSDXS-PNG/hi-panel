@@ -40,7 +40,7 @@
 *::before,
 *::after { box-sizing: border-box; }
 
-html, body { height: 100%; }
+html, body { height: 100%; width: 100%; max-width: 100%; overflow-x: hidden; }
 
 body {
   margin: 0;
@@ -160,7 +160,7 @@ button { cursor: pointer; }
 
 /* ---------- 主框架 ---------- */
 
-.shell { display: flex; min-height: 100vh; }
+.shell { display: flex; min-height: 100vh; width: 100%; }
 
 .sidebar {
   width: 244px;
@@ -213,7 +213,7 @@ button { cursor: pointer; }
 .sidebar-user:hover { background: rgba(255, 255, 255, 0.06); color: #cbd5e1; }
 .sidebar-user svg { width: 19px; height: 19px; }
 
-.main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.main { flex: 1; min-width: 0; width: 100%; display: flex; flex-direction: column; }
 .topbar {
   position: sticky; top: 0; z-index: 30;
   display: flex; align-items: center; gap: 16px;
@@ -238,8 +238,8 @@ button { cursor: pointer; }
 .user-name { font-size: 13px; font-weight: 600; }
 .menu-toggle { display: none; }
 
-.content { padding: 26px 28px 64px; width: 100%; max-width: 1480px; margin: 0 auto; }
-.page { display: grid; gap: 18px; animation: fade-up 0.28s ease both; }
+.content { padding: 26px 28px 64px; width: 100%; max-width: 1480px; margin: 0 auto; min-width: 0; }
+.page { display: grid; gap: 18px; animation: fade-up 0.28s ease both; width: 100%; min-width: 0; }
 @keyframes fade-up { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 .page-head { display: flex; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
 .page-head h2 { margin: 0; font-size: 22px; letter-spacing: -0.3px; }
@@ -248,7 +248,8 @@ button { cursor: pointer; }
 
 /* ---------- 卡片 / 网格 ---------- */
 
-.grid { display: grid; gap: 16px; }
+.grid { display: grid; gap: 16px; min-width: 0; }
+.grid > * { min-width: 0; max-width: 100%; }
 .grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -301,6 +302,10 @@ button { cursor: pointer; }
 .kv dt { color: var(--muted); }
 .kv dd { margin: 0; overflow-wrap: anywhere; }
 .kv.two { grid-template-columns: 96px minmax(0, 1fr) 96px minmax(0, 1fr); }
+.disk-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; font-size: 12.5px; min-width: 0; }
+.disk-name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; min-width: 0; flex: 1; }
+.disk-mount { font-weight: 600; min-width: 0; overflow-wrap: anywhere; word-break: break-all; }
+.disk-head .right { flex: none; white-space: nowrap; margin-left: auto; }
 
 .chart-wrap { position: relative; width: 100%; height: 210px; }
 .chart-wrap canvas { width: 100%; height: 100%; display: block; }

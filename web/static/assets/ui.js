@@ -81,7 +81,7 @@ export function el(html) {
 
 export function fmtBytes(bytes, digits = 1) {
   const n = Number(bytes) || 0;
-  if (n < 1024) return `${n} B`;
+  if (n < 1024) return `${n < 10 ? n.toFixed(digits) : Math.round(n)} B`;
   const units = ['KB', 'MB', 'GB', 'TB', 'PB'];
   let v = n / 1024;
   let i = 0;

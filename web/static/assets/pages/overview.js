@@ -262,9 +262,11 @@ export async function render(root, ctx) {
     box.style.padding = '8px 16px 14px';
     box.innerHTML = disks.map((d) => `
       <div style="padding:10px 0;border-bottom:1px solid #eef2f8">
-        <div style="display:flex;align-items:center;gap:8px;font-size:12.5px">
-          <strong class="mono" style="font-weight:600">${esc(d.mount)}</strong>
-          <span class="muted tiny">${esc(d.fs)}</span>
+        <div class="disk-head">
+          <div class="disk-name">
+            <strong class="mono disk-mount">${esc(d.mount)}</strong>
+            <span class="muted tiny">${esc(d.fs)}</span>
+          </div>
           <span class="right muted tiny">${fmtBytes(d.used)} / ${fmtBytes(d.total)}</span>
         </div>
         <div class="progress ${d.percent >= 90 ? 'red' : d.percent >= 75 ? 'amber' : 'green'}" style="margin-top:7px">
