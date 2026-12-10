@@ -21,7 +21,6 @@ import (
 	"hellopanel/internal/auth"
 	"hellopanel/internal/config"
 	"hellopanel/internal/cronjob"
-	"hellopanel/internal/docker"
 	"hellopanel/internal/files"
 	"hellopanel/internal/sites"
 	"hellopanel/internal/sslcert"
@@ -347,49 +346,15 @@ func (s *Server) handleStatic(w http.ResponseWriter, r *http.Request) {
 
 // ---------- 基础信息 ----------
 
-type features struct {
-	Nginx      bool `json:"nginx"`
-	SSL        bool `json:"ssl"`
-	Acme       bool `json:"acme"`
-	Docker     bool `json:"docker"`
-	Systemd    bool `json:"systemd"`
-	Terminal   bool `json:"terminal"`
-	Platform   bool `json:"platform"`
-	Cron       bool `json:"cron"`
-	Linux      bool `json:"linux"`
-	SelfSigned bool `json:"self_signed"`
-}
-
 type metaResp struct {
-	PanelName  string   `json:"panel_name"`
-	Version    string   `json:"version"`
-	BuildTime  string   `json:"build_time,omitempty"`
-	NeedsSetup bool     `json:"needs_setup"`
-	Secure     bool     `json:"secure"`
-	ServerTime string   `json:"server_time"`
-	Hostname   string   `json:"hostname"`
-	Features   features `json:"features"`
+	PanelName  string `json:"panel_name"`
+	NeedsSetup bool   `json:"needs_setup"`
 }
 
 func (s *Server) meta() metaResp {
-	nginxOK, _ := s.Sites.NginxAvailable()
-	acmeOK, _ := s.SSL.Available()
-	host, _ := os.Hostname()
 	return metaResp{
 		PanelName:  s.Cfg.PanelName,
-		Version:    s.Version,
-		BuildTime:  s.BuildTime,
 		NeedsSetup: s.needsSetup(),
-		Secure:     s.Secure,
-		ServerTime: time.Now().Format(time.RFC3339),
-		Hostname:   host,
-		Features: features{
-			Nginx: nginxOK, SSL: s.Cfg.Acme.Enabled, Acme: acmeOK,
-			Docker: docker.Available(), Systemd: svc.HasSystemd(),
-			Terminal: true, Platform: s.Cfg.Platform.URL != "",
-			Cron: runtime.GOOS == "linux", Linux: runtime.GOOS == "linux",
-			SelfSigned: s.Cfg.TLS.Mode == "selfsigned",
-		},
 	}
 }
 
@@ -399,9 +364,8 @@ func (s *Server) handleMeta(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 	ok(w, map[string]any{
-		"status":  "ok",
-		"version": s.Version,
-		"uptime":  int64(time.Since(s.StartAt).Seconds()),
+		"status": "ok",
+		"uptime": int64(time.Since(s.StartAt).Seconds()),
 	})
 }
 
