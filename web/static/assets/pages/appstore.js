@@ -118,6 +118,9 @@ function renderGrid() {
   box.querySelectorAll('[data-php-manage]').forEach((b) => {
     b.addEventListener('click', () => openPHPManager());
   });
+  box.querySelectorAll('[data-db-manage]').forEach((b) => {
+    b.addEventListener('click', () => openDBManager());
+  });
 }
 
 function appCard(app) {
@@ -132,9 +135,11 @@ function appCard(app) {
   }
   const action = app.id === 'php'
     ? `<button class="btn btn-ghost btn-sm" data-php-manage>${icon('settings', 13)} 管理</button>`
-    : installed
-      ? (controls.join('') || '')
-      : `<button class="btn btn-primary btn-sm" data-install="${esc(app.id)}" ${app.can_install ? '' : 'disabled'}>${icon('download', 14)} 安装</button>`;
+    : app.id === 'mariadb' && installed
+      ? `<button class="btn btn-ghost btn-sm" data-db-manage>${icon('settings', 13)} 管理</button>`
+      : installed
+        ? (controls.join('') || '')
+        : `<button class="btn btn-primary btn-sm" data-install="${esc(app.id)}" ${app.can_install ? '' : 'disabled'}>${icon('download', 14)} 安装</button>`;
   return `<div class="card" style="padding:18px;display:flex;flex-direction:column;gap:10px">
     <div style="display:flex;align-items:center;gap:10px">
       <div class="stat-icon" style="width:38px;height:38px">${icon(app.icon, 19)}</div>
@@ -169,6 +174,39 @@ function renderPHPManagerHTML() {
       </div></td>
     </tr>`).join('')}</tbody>
   </table></div>`;
+}
+
+function openDBManager() {
+  const app = (data?.apps || []).find((a) => a.id === 'mariadb');
+  if (!app) return;
+  const body = document.createElement('div');
+  body.innerHTML = `
+    <dl class="kv">
+      <dt>状态</dt><dd>${statusBadge(app)}</dd>
+      <dt>版本</dt><dd>${esc(app.version || '—')}</dd>
+      <dt>端口</dt><dd>${app.port || '—'}</dd>
+      ${app.unit ? `<dt>服务</dt><dd><code>${esc(app.unit)}</code></dd>` : ''}
+    </dl>
+    <div class="actions" style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap">
+      ${app.can_control ? `<button class="btn btn-ghost btn-sm" data-db-action="${app.status === 'running' ? 'stop' : 'start'}">${icon(app.status === 'running' ? 'pause' : 'play', 13)} ${app.status === 'running' ? '停止' : '启动'}</button>` : ''}
+      ${app.can_control && app.status === 'running' ? `<button class="btn btn-ghost btn-sm" data-db-action="restart">${icon('refresh', 13)} 重启</button>` : ''}
+      <button class="btn btn-ghost btn-sm" data-db-terminal>${icon('terminal', 13)} 终端</button>
+    </div>`;
+  const m = modal({
+    title: 'MariaDB / MySQL',
+    body,
+    footer: [{ label: '关闭', variant: 'btn-ghost' }],
+  });
+  body.querySelectorAll('[data-db-action]').forEach((b) => {
+    b.addEventListener('click', () => {
+      m.close();
+      control('mariadb', b.dataset.dbAction);
+    });
+  });
+  body.querySelector('[data-db-terminal]')?.addEventListener('click', () => {
+    m.close();
+    location.hash = '#/terminal';
+  });
 }
 
 async function openPHPManager() {
