@@ -43,12 +43,14 @@ export async function render(root, ctx) {
       renderTable();
       if (notify) toast('已刷新');
     } catch (err) {
-      document.getElementById('task-table').innerHTML = `<div style="padding:20px">${notice('danger', err.message)}</div>`;
+      const box = document.getElementById('task-table');
+      if (box) box.innerHTML = `<div style="padding:20px">${notice('danger', err.message)}</div>`;
     }
   }
 
   function renderTable() {
     const box = document.getElementById('task-table');
+    if (!box) return;
     if (!data?.supported) {
       box.innerHTML = `<div style="padding:20px">${notice('warn', '计划任务仅支持 Linux 服务器。当前环境：' + esc(navigator.platform || ''))}</div>`;
       document.getElementById('task-create').disabled = true;

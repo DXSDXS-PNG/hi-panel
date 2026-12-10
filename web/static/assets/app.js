@@ -49,6 +49,7 @@ let hashBound = false;
 let taskTimer = null;
 let tasksBound = false;
 let lastActiveJobs = [];
+let routeSeq = 0;
 
 function pageByKey(key) {
   return PAGES.find((p) => p.key === key) || PAGES[0];
@@ -326,9 +327,8 @@ function renderShell() {
           </div>
         </div>
         <nav>${sidebarHtml()}</nav>
-        <div class="sidebar-user" id="sidebar-user">
-          <span>${esc(state.user?.username || '')}</span>
-          ${icon('chevron-down', 14)}
+        <div class="sidebar-user" id="sidebar-user" title="${esc(state.user?.username || '')}">
+          ${icon('user', 19)}
         </div>
       </aside>
       <div class="main">
@@ -502,6 +502,7 @@ function runCleanups() {
 
 async function route() {
   if (!shellEl) return;
+  const seq = ++routeSeq;
   const key = (location.hash || '#/overview').replace(/^#\/?/, '').split('?')[0] || 'overview';
   const page = pageByKey(key);
   state.current = page.key;
@@ -526,6 +527,7 @@ async function route() {
   try {
     await page.page.render(root, ctx);
   } catch (err) {
+    if (seq !== routeSeq) return;
     if (err instanceof ApiError && err.status === 401) return; // 由全局事件处理
     root.innerHTML = `<div class="page">
       <div class="notice danger">${icon('alert', 18)}<div>
