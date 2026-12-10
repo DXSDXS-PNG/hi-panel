@@ -263,7 +263,7 @@ func (s *Server) applySiteSSL(domain string) error {
 	}
 	p := sites.Params{
 		Domain: site.Domain, RootPath: site.RootPath, Type: site.Type,
-		ProxyTo: site.ProxyTo, PHPVersion: site.PHPVersion, Template: site.Template,
+		ProxyTo: site.ProxyTo, PHPVersion: site.PHPVersion, PHPAddr: site.PHPAddr, Template: site.Template,
 		Rewrite: site.Rewrite, Custom: site.Custom, SSL: true, CertPath: certPath, KeyPath: keyPath,
 	}
 	if err := s.Sites.Update(p); err != nil {

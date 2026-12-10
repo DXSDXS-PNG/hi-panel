@@ -152,6 +152,16 @@ curl -kb /tmp/hp.cookie -k -H "X-CSRF-Token: $CSRF" \
 
 `id`：`nginx` / `php` / `mariadb` / `redis`。安装只调用 apt / dnf / yum，不编译源码；由宝塔等外部面板管理的服务会标记为 `external`，面板不接管。
 
+### PHP 多版本（Docker）
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/api/apps/php` | PHP 版本、扩展、Docker 状态、已安装运行时 |
+| POST | `/api/apps/php/install` | `{version, extensions:[], port}`，异步构建镜像并启动容器 |
+| POST | `/api/apps/php/control` | `{container, action}`，action 为 `start` / `stop` / `restart` / `remove` |
+
+容器名格式 `hello-panel-php-<版本>-<端口>`，只映射 `127.0.0.1:<端口>:9000`；建站时把 PHP 地址填成该端口即可。
+
 ## 8. 计划任务
 
 | 方法 | 路径 | 说明 |

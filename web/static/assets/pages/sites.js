@@ -190,6 +190,12 @@ export async function render(root, ctx) {
     const isEdit = !!site;
     const templates = data?.templates || [];
     const phpVersions = data?.nginx?.php_versions || [];
+    const phpRuntimes = data?.php_runtimes || [];
+    const phpOptions = [
+      `<option value="sys:">系统默认（未检测到也可手动填 127.0.0.1:9000）</option>`,
+      ...phpVersions.map((v) => `<option value="sys:${esc(v)}">PHP ${esc(v)}（系统）</option>`),
+      ...phpRuntimes.map((rt) => `<option value="docker:${esc(rt.version)}|${esc(rt.addr)}">PHP ${esc(rt.version)}（Docker :${rt.port}）</option>`),
+    ].join('');
     const body = document.createElement('div');
     body.innerHTML = `
       <div class="form-grid">
@@ -224,8 +230,9 @@ export async function render(root, ctx) {
         </label>
         <label class="field" id="f-php-wrap" style="display:none"><span class="label">PHP 版本</span>
           <select class="select" id="f-php">
-            ${phpVersions.length ? phpVersions.map((v) => `<option value="${esc(v)}">PHP ${esc(v)}</option>`).join('') : '<option value="">未检测到 PHP-FPM（将使用 127.0.0.1:9000）</option>'}
+            ${phpOptions}
           </select>
+          <span class="hint">Docker 版本由「应用商店 → PHP」安装，端口只监听 127.0.0.1。</span>
         </label>
         <label class="field span-2"><span class="label">备注（可选）</span>
           <input class="input" id="f-remark" placeholder="例如：公司官网" value="${esc(site?.remark || '')}" />
@@ -237,6 +244,18 @@ export async function render(root, ctx) {
       </div>
       ${isEdit && site.ssl ? noticeHtml('info', '该站点已启用 HTTPS。证书由「SSL 证书」页面管理，续签后会自动重载 Nginx。') : ''}`;
     body.querySelector('#f-type').value = site?.type || 'static';
+    const phpSel = body.querySelector('#f-php');
+    const wantedPHP = site?.php_addr
+      ? `docker:${site.php_version || ''}|${site.php_addr}`
+      : `sys:${site?.php_version || ''}`;
+    phpSel.value = wantedPHP || 'sys:';
+    if (phpSel.value !== wantedPHP && site?.php_addr) {
+      const opt = document.createElement('option');
+      opt.value = wantedPHP;
+      opt.textContent = `PHP ${site.php_version || ''}（Docker ${site.php_addr}）`;
+      phpSel.appendChild(opt);
+      phpSel.value = wantedPHP;
+    }
     const templateSel = body.querySelector('#f-template');
     const rewriteInput = body.querySelector('#f-rewrite');
     const rewriteWrap = body.querySelector('#f-rewrite-wrap');
@@ -297,6 +316,8 @@ export async function render(root, ctx) {
               php_version: body.querySelector('#f-php')?.value || '',
               template: templateSel.value,
               rewrite: typeSel.value === 'proxy' ? '' : rewriteInput.value.trim(),
+              php_version: phpSel.value.startsWith('sys:') ? phpSel.value.slice(4) : phpSel.value.split('|')[0].replace(/^docker:/, ''),
+              php_addr: phpSel.value.startsWith('docker:') ? phpSel.value.split('|')[1] : '',
               custom: body.querySelector('#f-custom').value,
               remark: body.querySelector('#f-remark').value.trim(),
             };

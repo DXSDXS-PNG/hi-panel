@@ -3,6 +3,8 @@ package api
 import (
 	"net/http"
 	"strings"
+
+	"hellopanel/internal/appstore"
 )
 
 func (s *Server) handleApps(w http.ResponseWriter, r *http.Request) {
@@ -65,6 +67,53 @@ func (s *Server) handleAppControl(w http.ResponseWriter, r *http.Request) {
 	out, err := s.Apps.Control(r.Context(), req.ID, req.Action)
 	cur := s.current(r)
 	s.auditWrite(cur.user.Username, "app_"+req.Action, req.ID, r, err)
+	if err != nil {
+		failData(w, http.StatusBadRequest, CodeCommand, err.Error(), map[string]any{"log": out})
+		return
+	}
+	okMsg(w, "操作成功", map[string]any{"log": out})
+}
+
+func (s *Server) handlePHP(w http.ResponseWriter, r *http.Request) {
+	runtimes, docker := s.Apps.ListPHP(r.Context())
+	ok(w, map[string]any{
+		"versions":   appstore.PHPImages,
+		"extensions": appstore.PHPExtensions,
+		"runtimes":   runtimes,
+		"docker":     docker,
+	})
+}
+
+func (s *Server) handlePHPInstall(w http.ResponseWriter, r *http.Request) {
+	var req appstore.PHPInstallOptions
+	if err := decodeJSON(w, r, &req); err != nil {
+		failErr(w, http.StatusBadRequest, err)
+		return
+	}
+	job, err := s.Apps.StartPHPInstall(req)
+	cur := s.current(r)
+	s.auditWrite(cur.user.Username, "php_install", req.Version, r, err)
+	if err != nil {
+		fail(w, http.StatusBadRequest, CodeCommand, err.Error())
+		return
+	}
+	okMsg(w, "PHP 安装任务已开始", map[string]any{"job_id": job.ID})
+}
+
+type phpControlReq struct {
+	Container string `json:"container"`
+	Action    string `json:"action"`
+}
+
+func (s *Server) handlePHPControl(w http.ResponseWriter, r *http.Request) {
+	var req phpControlReq
+	if err := decodeJSON(w, r, &req); err != nil {
+		failErr(w, http.StatusBadRequest, err)
+		return
+	}
+	out, err := s.Apps.ControlPHP(r.Context(), req.Container, req.Action)
+	cur := s.current(r)
+	s.auditWrite(cur.user.Username, "php_"+req.Action, req.Container, r, err)
 	if err != nil {
 		failData(w, http.StatusBadRequest, CodeCommand, err.Error(), map[string]any{"log": out})
 		return

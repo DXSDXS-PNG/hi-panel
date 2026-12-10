@@ -18,6 +18,7 @@ type siteView struct {
 	Type         string `json:"type"`
 	ProxyTo      string `json:"proxy_to,omitempty"`
 	PHPVersion   string `json:"php_version,omitempty"`
+	PHPAddr      string `json:"php_addr,omitempty"`
 	Template     string `json:"template,omitempty"`
 	Rewrite      string `json:"rewrite,omitempty"`
 	Custom       string `json:"custom,omitempty"`
@@ -36,7 +37,7 @@ func (s *Server) siteViews(st *store.State) []siteView {
 	for _, site := range st.Sites {
 		v := siteView{
 			Domain: site.Domain, RootPath: site.RootPath, Type: site.Type,
-			ProxyTo: site.ProxyTo, PHPVersion: site.PHPVersion, Template: site.Template,
+			ProxyTo: site.ProxyTo, PHPVersion: site.PHPVersion, PHPAddr: site.PHPAddr, Template: site.Template,
 			Rewrite: site.Rewrite, Custom: site.Custom, Remark: site.Remark, SSL: site.SSL, Enabled: site.Enabled,
 			ConfPath: s.Sites.ConfPath(site.Domain), CreatedAt: site.CreatedAt.Format(time.RFC3339),
 			CertDays: -1,
@@ -60,11 +61,13 @@ func (s *Server) handleSiteList(w http.ResponseWriter, r *http.Request) {
 		return nil
 	})
 	st := s.Sites.Status()
+	phpRuntimes, _ := s.Apps.ListPHP(r.Context())
 	ok(w, map[string]any{
-		"nginx":     st,
-		"templates": sites.Templates(),
-		"sites":     views,
-		"web_root":  s.Cfg.WebRoot,
+		"nginx":        st,
+		"templates":    sites.Templates(),
+		"sites":        views,
+		"web_root":     s.Cfg.WebRoot,
+		"php_runtimes": phpRuntimes,
 	})
 }
 
@@ -74,6 +77,7 @@ type siteReq struct {
 	Type       string `json:"type"`
 	ProxyTo    string `json:"proxy_to"`
 	PHPVersion string `json:"php_version"`
+	PHPAddr    string `json:"php_addr"`
 	Template   string `json:"template"`
 	Rewrite    string `json:"rewrite"`
 	Custom     string `json:"custom"`
@@ -84,7 +88,7 @@ type siteReq struct {
 func (req siteReq) params(ssl bool, certPath, keyPath string) sites.Params {
 	return sites.Params{
 		Domain: req.Domain, RootPath: req.RootPath, Type: req.Type,
-		ProxyTo: req.ProxyTo, PHPVersion: req.PHPVersion, Template: req.Template,
+		ProxyTo: req.ProxyTo, PHPVersion: req.PHPVersion, PHPAddr: req.PHPAddr, Template: req.Template,
 		Rewrite: req.Rewrite, Custom: req.Custom, Remark: req.Remark, SSL: ssl,
 		CertPath: certPath, KeyPath: keyPath,
 	}
@@ -138,7 +142,7 @@ func (s *Server) handleSiteCreate(w http.ResponseWriter, r *http.Request) {
 	}
 	site := store.Site{
 		ID: randID(), Domain: req.Domain, RootPath: req.RootPath, ConfPath: confPath,
-		Type: req.Type, ProxyTo: req.ProxyTo, PHPVersion: req.PHPVersion,
+		Type: req.Type, ProxyTo: req.ProxyTo, PHPVersion: req.PHPVersion, PHPAddr: req.PHPAddr,
 		Template: req.Template, Rewrite: req.Rewrite, Custom: req.Custom, Remark: req.Remark,
 		SSL: false, Enabled: true, CreatedAt: time.Now(),
 	}
@@ -212,6 +216,7 @@ func (s *Server) handleSiteUpdate(w http.ResponseWriter, r *http.Request) {
 			v.Type = req.Type
 			v.ProxyTo = req.ProxyTo
 			v.PHPVersion = req.PHPVersion
+			v.PHPAddr = req.PHPAddr
 			v.Template = req.Template
 			v.Rewrite = req.Rewrite
 			v.Custom = req.Custom

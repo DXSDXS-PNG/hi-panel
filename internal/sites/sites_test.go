@@ -158,6 +158,33 @@ func TestValidateCustomRewriteRequired(t *testing.T) {
 	}
 }
 
+func TestRenderPHPAddr(t *testing.T) {
+	m := testManager(t)
+	out := strings.ReplaceAll(m.Render(Params{
+		Domain: "php.example.com", RootPath: "/www/wwwroot/php.example.com",
+		Type: "php", Template: "default", PHPVersion: "8.3", PHPAddr: "127.0.0.1:9001",
+	}), "\\", "/")
+	if !strings.Contains(out, "fastcgi_pass 127.0.0.1:9001;") {
+		t.Fatalf("php addr missing:\n%s", out)
+	}
+}
+
+func TestValidatePHPAddr(t *testing.T) {
+	m := testManager(t)
+	root := filepath.Join(t.TempDir(), "www", "php.example.com")
+	if err := os.MkdirAll(root, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	p := Params{Domain: "php.example.com", RootPath: root, Type: "php", Template: "default", PHPAddr: "8.8.8.8:9001"}
+	if err := m.Validate(p); err == nil {
+		t.Fatal("non-loopback PHP address must be rejected")
+	}
+	p.PHPAddr = "127.0.0.1:9001"
+	if err := m.Validate(p); err != nil {
+		t.Fatalf("valid PHP address rejected: %v", err)
+	}
+}
+
 func TestScanExistingConfig(t *testing.T) {
 	m := testManager(t)
 	conf := `server {

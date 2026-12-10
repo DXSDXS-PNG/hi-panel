@@ -2,6 +2,7 @@ package appstore
 
 import (
 	"context"
+	"strings"
 	"testing"
 )
 
@@ -40,5 +41,50 @@ func TestVersionRegex(t *testing.T) {
 		if got := semverRe.FindString(in); got != want {
 			t.Errorf("%q => %q, want %q", in, got, want)
 		}
+	}
+}
+
+func TestPHPExtensionNormalization(t *testing.T) {
+	got := normalizeExtensions([]string{" Redis ", "pdo_mysql", "redis", ""})
+	want := []string{"pdo_mysql", "redis"}
+	if len(got) != len(want) {
+		t.Fatalf("got %v, want %v", got, want)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("got %v, want %v", got, want)
+		}
+	}
+}
+
+func TestPHPDockerfile(t *testing.T) {
+	df := phpDockerfile("8.3", []string{"pdo_mysql", "gd", "redis"})
+	for _, want := range []string{"FROM php:8.3-fpm", "docker-php-ext-install", "docker-php-ext-configure gd", "pecl install redis"} {
+		if !strings.Contains(df, want) {
+			t.Errorf("dockerfile missing %q:\n%s", want, df)
+		}
+	}
+	if strings.Contains(df, "mysqli") {
+		t.Errorf("unselected extension leaked into dockerfile:\n%s", df)
+	}
+}
+
+func TestStartPHPInstallValidation(t *testing.T) {
+	m := New()
+	if _, err := m.StartPHPInstall(PHPInstallOptions{Version: "9.9", Port: 9001}); err == nil {
+		t.Fatal("unsupported version must be rejected")
+	}
+	if _, err := m.StartPHPInstall(PHPInstallOptions{Version: "8.3", Port: 80}); err == nil {
+		t.Fatal("privileged port must be rejected")
+	}
+	if _, err := m.StartPHPInstall(PHPInstallOptions{Version: "8.3", Port: 9001, Extensions: []string{"evil"}}); err == nil {
+		t.Fatal("unsupported extension must be rejected")
+	}
+}
+
+func TestControlPHPRejectsForeignContainer(t *testing.T) {
+	m := New()
+	if _, err := m.ControlPHP(context.Background(), "some-other-container", "stop"); err == nil {
+		t.Fatal("foreign container must be rejected")
 	}
 }

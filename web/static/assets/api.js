@@ -138,6 +138,9 @@ export const api = {
   installApp: (id) => request('/api/apps/install', { method: 'POST', body: { id } }),
   appJob: (id) => request(`/api/apps/job?id=${encodeURIComponent(id)}`),
   controlApp: (id, action) => request('/api/apps/control', { method: 'POST', body: { id, action } }),
+  phpApps: () => request('/api/apps/php'),
+  installPHP: (options) => request('/api/apps/php/install', { method: 'POST', body: options }),
+  controlPHP: (container, action) => request('/api/apps/php/control', { method: 'POST', body: { container, action } }),
 
   terminalInfo: () => request('/api/terminal/info'),
 };

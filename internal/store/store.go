@@ -54,6 +54,7 @@ type Site struct {
 	Type       string    `json:"type"` // static | php | proxy
 	ProxyTo    string    `json:"proxy_to,omitempty"`
 	PHPVersion string    `json:"php_version,omitempty"`
+	PHPAddr    string    `json:"php_addr,omitempty"` // 例如 127.0.0.1:9001（Docker PHP-FPM）
 	Template   string    `json:"template,omitempty"` // wordpress | thinkphp | laravel | custom ...
 	Rewrite    string    `json:"rewrite,omitempty"`  // location / 内的伪静态规则（覆盖模板）
 	Custom     string    `json:"custom,omitempty"`   // 用户自定义 Nginx 指令

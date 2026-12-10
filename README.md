@@ -81,7 +81,7 @@ curl -fsSL https://github.com/OWNER/REPO/releases/latest/download/uninstall.sh |
 | 文件管理 | ✅ | 上传下载、在线编辑、压缩解压（zip/tar.gz）、权限、防路径穿越 |
 | 网站管理 | ✅ | 静态 / PHP / 反向代理、20+ 伪静态模板、自定义规则、`nginx -t` 校验失败自动回滚 |
 | SSL 证书 | ✅ | acme.sh + Let's Encrypt / ZeroSSL，HTTP-01，30 天自动续签、失败计数 |
-| 应用商店（运行环境） | ✅ | Nginx / PHP-FPM / MariaDB / Redis 检测、apt/dnf 安装、启停、异步安装日志 |
+| 应用商店（运行环境） | ✅ | Nginx / PHP-FPM / MariaDB / Redis 检测、apt/dnf 安装、启停、异步安装日志；PHP 7.4–8.4 多版本 Docker 运行时 |
 | 进程与服务 | ✅ | systemd 启停/自启、进程列表与结束、端口占用 |
 | 计划任务 | ✅ | 写 `/etc/cron.d/hello-panel`，支持立即运行验证 |
 | 日志 | ✅ | journal / 日志文件 tail + 关键字过滤、操作审计 |

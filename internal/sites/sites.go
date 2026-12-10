@@ -29,6 +29,7 @@ type Params struct {
 	Type       string // static | php | proxy
 	ProxyTo    string
 	PHPVersion string
+	PHPAddr    string // 非空时使用 TCP 地址，例如 127.0.0.1:9001
 	Template   string // default | wordpress | thinkphp | laravel | custom ...
 	Rewrite    string // location / 内的伪静态规则；为空时用模板内容
 	SSL        bool
@@ -264,6 +265,12 @@ func (m *Manager) Validate(p Params) error {
 	if strings.ContainsAny(p.Custom, "\x00") {
 		return errors.New("自定义配置包含非法字符")
 	}
+	if strings.TrimSpace(p.PHPAddr) != "" {
+		host, port, err := net.SplitHostPort(strings.TrimSpace(p.PHPAddr))
+		if err != nil || (host != "127.0.0.1" && host != "localhost") || port == "" {
+			return errors.New("PHP 运行地址必须是 127.0.0.1:端口")
+		}
+	}
 	if strings.ContainsAny(p.Rewrite, "\x00") {
 		return errors.New("伪静态规则包含非法字符")
 	}
@@ -343,6 +350,9 @@ func (m *Manager) Render(p Params) string {
 
 	if p.Type == "php" {
 		sock := m.phpSocket(p.PHPVersion)
+		if strings.TrimSpace(p.PHPAddr) != "" {
+			sock = strings.TrimSpace(p.PHPAddr)
+		}
 		b.WriteString("\n    location ~ \\.php$ {\n")
 		b.WriteString("        try_files $uri =404;\n")
 		b.WriteString("        include fastcgi_params;\n")
