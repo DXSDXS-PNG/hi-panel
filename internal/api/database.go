@@ -48,12 +48,43 @@ func (s *Server) dbQuery(ctx context.Context, container, sql string) (string, er
 	if err != nil {
 		return "", err
 	}
+	if err := s.ensureDBRunning(ctx, container, pass); err != nil {
+		return "", err
+	}
 	res := svc.Run(ctx, 30*time.Second, "docker", "exec", container,
 		"mysql", "-uroot", "-p"+pass, "-N", "-B", "-e", sql)
 	if res.Failed() {
 		return res.Stdout, errors.New(dbFirstLine(res.Message()))
 	}
 	return res.Stdout, nil
+}
+
+// ensureDBRunning 在查询前确认容器正在运行；如果被停止则自动启动。
+func (s *Server) ensureDBRunning(ctx context.Context, container, pass string) error {
+	inspect := svc.Run(ctx, 5*time.Second, "docker", "inspect", "-f", "{{.State.Running}}", container)
+	if inspect.Failed() {
+		return errors.New("数据库容器不存在，请到应用商店重新安装")
+	}
+	if strings.TrimSpace(inspect.Stdout) == "true" {
+		return nil
+	}
+	start := svc.Run(ctx, 30*time.Second, "docker", "start", container)
+	if start.Failed() {
+		return errors.New("数据库实例未运行，自动启动失败，请到应用商店查看容器日志")
+	}
+	for i := 0; i < 20; i++ {
+		select {
+		case <-ctx.Done():
+			return errors.New("数据库启动超时，请稍后重试")
+		case <-time.After(500 * time.Millisecond):
+		}
+		ping := svc.Run(ctx, 5*time.Second, "docker", "exec", container,
+			"mysqladmin", "ping", "-h127.0.0.1", "-uroot", "-p"+pass)
+		if !ping.Failed() {
+			return nil
+		}
+	}
+	return errors.New("数据库实例正在启动，请稍后重试")
 }
 
 func (s *Server) handleDatabaseInstances(w http.ResponseWriter, r *http.Request) {
