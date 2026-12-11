@@ -118,6 +118,7 @@ func (s *Server) routes() *http.ServeMux {
 	mux.Handle("POST /api/auth/2fa/setup", s.authed(s.handleTOTPSetup))
 	mux.Handle("POST /api/auth/2fa/enable", s.authed(s.handleTOTPEnable))
 	mux.Handle("POST /api/auth/2fa/disable", s.authed(s.handleTOTPDisable))
+	mux.Handle("POST /api/auth/2fa/recovery", s.authed(s.handleTOTPRecovery))
 	mux.Handle("GET /api/auth/sessions", s.authed(s.handleSessions))
 	mux.Handle("POST /api/auth/sessions/revoke", s.authed(s.handleSessionRevoke))
 

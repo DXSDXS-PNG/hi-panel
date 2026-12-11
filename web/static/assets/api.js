@@ -72,6 +72,7 @@ export const api = {
   totpSetup: () => request('/api/auth/2fa/setup', { method: 'POST', body: {} }),
   totpEnable: (code) => request('/api/auth/2fa/enable', { method: 'POST', body: { code } }),
   totpDisable: (password, code) => request('/api/auth/2fa/disable', { method: 'POST', body: { password, code } }),
+  totpRecovery: (password, code) => request('/api/auth/2fa/recovery', { method: 'POST', body: { password, code } }),
   sessions: () => request('/api/auth/sessions'),
   revokeSession: (id) => request('/api/auth/sessions/revoke', { method: 'POST', body: { id } }),
   me: () => request('/api/auth/me'),

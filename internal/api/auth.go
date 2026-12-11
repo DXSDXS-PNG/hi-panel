@@ -243,17 +243,18 @@ type loginReq struct {
 }
 
 type userView struct {
-	ID         string `json:"id"`
-	Username   string `json:"username"`
-	Role       string `json:"role"`
-	MustChange bool   `json:"must_change_pwd"`
-	TwoFA      bool   `json:"twofa"`
-	LastLogin  string `json:"last_login,omitempty"`
-	LastIP     string `json:"last_login_ip,omitempty"`
+	ID           string `json:"id"`
+	Username     string `json:"username"`
+	Role         string `json:"role"`
+	MustChange   bool   `json:"must_change_pwd"`
+	TwoFA        bool   `json:"twofa"`
+	RecoveryLeft int    `json:"recovery_left,omitempty"`
+	LastLogin    string `json:"last_login,omitempty"`
+	LastIP       string `json:"last_login_ip,omitempty"`
 }
 
 func toUserView(u *store.User) userView {
-	v := userView{ID: u.ID, Username: u.Username, Role: u.Role, MustChange: u.MustChange, TwoFA: u.TOTPEnabled, LastIP: u.LastLoginIP}
+	v := userView{ID: u.ID, Username: u.Username, Role: u.Role, MustChange: u.MustChange, TwoFA: u.TOTPEnabled, RecoveryLeft: len(u.Recovery), LastIP: u.LastLoginIP}
 	if u.LastLoginAt != nil {
 		v.LastLogin = u.LastLoginAt.Format(time.RFC3339)
 	}
@@ -728,6 +729,59 @@ func (s *Server) handleTOTPDisable(w http.ResponseWriter, r *http.Request) {
 	})
 	s.auditWrite(cur.user.Username, "2fa_disable", cur.user.Username, r, nil)
 	okMsg(w, "两步验证已关闭", nil)
+}
+
+func (s *Server) handleTOTPRecovery(w http.ResponseWriter, r *http.Request) {
+	cur := s.current(r)
+	if !cur.user.TOTPEnabled {
+		fail(w, http.StatusConflict, CodeConflict, "两步验证未启用")
+		return
+	}
+	var req struct {
+		Password string `json:"password"`
+		Code     string `json:"code"`
+	}
+	if err := decodeJSON(w, r, &req); err != nil {
+		failErr(w, http.StatusBadRequest, err)
+		return
+	}
+	if !auth.VerifyPassword(cur.user.PwdHash, req.Password) {
+		fail(w, http.StatusBadRequest, CodeBadRequest, "密码不正确")
+		return
+	}
+	valid := false
+	if _, ok := auth.VerifyTOTP(cur.user.TOTPSecret, req.Code, time.Now()); ok {
+		valid = true
+	} else {
+		want := auth.HashRecovery(req.Code)
+		for _, h := range cur.user.Recovery {
+			if subtle.ConstantTimeCompare([]byte(strings.ToLower(h)), []byte(strings.ToLower(want))) == 1 {
+				valid = true
+				break
+			}
+		}
+	}
+	if !valid {
+		fail(w, http.StatusBadRequest, CodeBadRequest, "验证码不正确")
+		return
+	}
+	codes, err := auth.NewRecoveryCodes(8)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, CodeInternal, "生成恢复码失败")
+		return
+	}
+	hashes := make([]string, 0, len(codes))
+	for _, c := range codes {
+		hashes = append(hashes, auth.HashRecovery(c))
+	}
+	_ = s.Store.Update(func(st *store.State) error {
+		if u := store.FindUserByID(st, cur.user.ID); u != nil {
+			u.Recovery = hashes
+		}
+		return nil
+	})
+	s.auditWrite(cur.user.Username, "2fa_recovery_regenerate", cur.user.Username, r, nil)
+	okMsg(w, "恢复码已重新生成", map[string]any{"recovery_codes": codes, "recovery_left": len(codes)})
 }
 
 func itoa(n int) string {

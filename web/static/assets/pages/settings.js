@@ -36,7 +36,11 @@ export async function render(root, ctx) {
           <div class="card-head"><div><h3>两步验证</h3></div><div id="twofa-badge"></div></div>
           <div class="card-body">
             <div id="twofa-desc" class="tiny muted" style="margin-bottom:12px"></div>
-            <button class="btn btn-primary" id="twofa-toggle">启用两步验证</button>
+            <div class="actions" style="display:flex;gap:8px;flex-wrap:wrap">
+              <button class="btn btn-primary" id="twofa-toggle">启用两步验证</button>
+              <button class="btn btn-ghost" id="twofa-recovery" hidden>重新生成恢复码</button>
+            </div>
+            <div id="twofa-recovery-count" class="tiny muted" style="margin-top:10px"></div>
           </div>
         </div>
 
@@ -109,12 +113,27 @@ export async function render(root, ctx) {
     api.security().catch(() => null),
   ]);
   let twofa = !!me?.user?.twofa;
+  let recoveryLeft = me?.user?.recovery_left || 0;
   const renderTwoFA = () => {
     document.getElementById('twofa-badge').innerHTML = twofa ? badge('已启用', 'green') : badge('未启用', 'gray');
     document.getElementById('twofa-desc').textContent = twofa
       ? '登录时需要输入验证器中的 6 位验证码或恢复码。'
       : '启用后登录需要输入验证器中的 6 位验证码。';
     document.getElementById('twofa-toggle').textContent = twofa ? '关闭两步验证' : '启用两步验证';
+    const recoveryBtn = document.getElementById('twofa-recovery');
+    recoveryBtn.hidden = !twofa;
+    document.getElementById('twofa-recovery-count').textContent = twofa ? `剩余恢复码：${recoveryLeft} 个` : '';
+  };
+  const showRecoveryCodes = (codes) => {
+    const text = (codes || []).join('\n');
+    const cm = modal({
+      title: '恢复码',
+      body: `<pre class="log-view" style="max-height:260px">${esc(text)}</pre>`,
+      footer: [{ label: '我已保存', variant: 'btn-primary' }],
+    });
+    cm.root.querySelector('.log-view')?.addEventListener('click', () => {
+      navigator.clipboard?.writeText(text).then(() => toast('已复制恢复码')).catch(() => {});
+    });
   };
   renderTwoFA();
   if (sec) {
@@ -180,18 +199,42 @@ export async function render(root, ctx) {
             try {
               const res = await api.totpEnable(body.querySelector('#tf-enable-code').value.trim());
               twofa = true;
+              recoveryLeft = (res.recovery_codes || []).length;
               renderTwoFA();
               m.close();
-              const codes = (res.recovery_codes || []).join('\n');
-              const cm = modal({
-                title: '恢复码',
-                body: `<pre class="log-view" style="max-height:260px">${esc(codes)}</pre>`,
-                footer: [{ label: '我已保存', variant: 'btn-primary' }],
-              });
-              cm.root.querySelector('.log-view')?.addEventListener('click', () => {
-                navigator.clipboard?.writeText(codes).then(() => toast('已复制恢复码')).catch(() => {});
-              });
+              showRecoveryCodes(res.recovery_codes || []);
               toast('两步验证已启用');
+            } catch (err) {
+              toast(err.message, 'error');
+            }
+            return false;
+          },
+        },
+      ],
+    });
+  });
+
+  document.getElementById('twofa-recovery').addEventListener('click', () => {
+    const body = document.createElement('div');
+    body.innerHTML = `<div class="form-grid">
+      <label class="field span-2"><span class="label">登录密码</span><input class="input" type="password" id="tr-pass" /></label>
+      <label class="field span-2"><span class="label">验证码或恢复码</span><input class="input mono" id="tr-code" /></label>
+    </div>`;
+    const m = modal({
+      title: '重新生成恢复码',
+      body,
+      footer: [
+        { label: '取消', variant: 'btn-ghost' },
+        {
+          label: '生成', variant: 'btn-primary',
+          onClick: async () => {
+            try {
+              const res = await api.totpRecovery(body.querySelector('#tr-pass').value, body.querySelector('#tr-code').value.trim());
+              recoveryLeft = res.recovery_left || (res.recovery_codes || []).length;
+              renderTwoFA();
+              m.close();
+              showRecoveryCodes(res.recovery_codes || []);
+              toast('恢复码已重新生成，旧恢复码全部失效');
             } catch (err) {
               toast(err.message, 'error');
             }
