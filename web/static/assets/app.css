@@ -39,6 +39,7 @@
 *,
 *::before,
 *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
 
 html, body { height: 100%; width: 100%; max-width: 100%; overflow-x: hidden; }
 
