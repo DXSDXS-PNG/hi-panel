@@ -256,6 +256,14 @@ func (m *Manager) runDBInstall(job *Job, container string, img DBImage, opts DBI
 	}
 	setProgress(75)
 
+	stopped, err := m.stopOtherDBs(context.Background(), container)
+	if err != nil {
+		fail(err.Error())
+		return
+	}
+	if len(stopped) > 0 {
+		logf("已停止其他数据库实例：%s\n", strings.Join(stopped, "、"))
+	}
 	logf("启动容器 %s，映射 127.0.0.1:%d → 3306…\n", container, opts.Port)
 	args := []string{
 		"run", "-d",
@@ -306,6 +314,26 @@ func (m *Manager) runDBInstall(job *Job, container string, img DBImage, opts DBI
 }
 
 // ControlDB 启动/停止/重启/删除数据库容器。
+func (m *Manager) stopOtherDBs(ctx context.Context, keep string) ([]string, error) {
+	res := svc.Run(ctx, 10*time.Second, "docker", "ps",
+		"--filter", "label=hello-panel.db=1", "--format", "{{.Names}}")
+	if res.Failed() {
+		return nil, fmt.Errorf("读取运行中的数据库实例失败")
+	}
+	var stopped []string
+	for _, name := range strings.Fields(res.Stdout) {
+		if name == keep {
+			continue
+		}
+		stop := svc.Run(ctx, 90*time.Second, "docker", "stop", name)
+		if stop.Failed() {
+			return stopped, fmt.Errorf("停止数据库实例 %s 失败", name)
+		}
+		stopped = append(stopped, name)
+	}
+	return stopped, nil
+}
+
 func (m *Manager) ControlDB(ctx context.Context, container, action string) (string, error) {
 	if !strings.HasPrefix(container, "hello-panel-db-") {
 		return "", fmt.Errorf("不是面板管理的数据库容器")
@@ -315,11 +343,21 @@ func (m *Manager) ControlDB(ctx context.Context, container, action string) (stri
 	}
 	switch action {
 	case "start", "stop", "restart":
+		prefix := ""
+		if action == "start" || action == "restart" {
+			stopped, err := m.stopOtherDBs(ctx, container)
+			if err != nil {
+				return "", err
+			}
+			if len(stopped) > 0 {
+				prefix = "已停止其他数据库实例：" + strings.Join(stopped, "、") + "\n"
+			}
+		}
 		res := svc.Run(ctx, 60*time.Second, "docker", action, container)
 		if res.Failed() {
 			return joined(res), fmt.Errorf("docker %s 失败：%s", action, firstLine(res.Message()))
 		}
-		return joined(res), nil
+		return prefix + joined(res), nil
 	case "remove":
 		res := svc.Run(ctx, 60*time.Second, "docker", "rm", "-f", container)
 		if res.Failed() {

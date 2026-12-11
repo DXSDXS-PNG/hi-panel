@@ -408,6 +408,9 @@ button { cursor: pointer; }
 .badge-amber { background: var(--warn-50); color: #b45309; }
 .badge-blue { background: var(--primary-50); color: var(--primary-600); }
 .badge-gray { background: var(--surface-3); color: var(--muted); }
+.db-inst-state { font-size: 10.5px; font-weight: 600; padding: 1px 6px; border-radius: 999px; white-space: nowrap; }
+.db-inst-state.on { background: var(--success-50); color: #047857; }
+.db-inst-state.off { background: var(--surface-3); color: var(--muted); }
 
 .notice {
   display: flex; gap: 11px; align-items: flex-start; padding: 12px 14px;

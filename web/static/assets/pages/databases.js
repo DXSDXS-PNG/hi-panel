@@ -14,7 +14,8 @@ export async function render(root, ctx) {
         <button class="btn btn-ghost" id="db-refresh">${icon('refresh', 15)} 刷新</button>
         <button class="btn btn-primary" id="db-create">${icon('plus', 15)} 新建数据库</button>
       </div>
-      <div id="db-instances" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px"></div>
+      <div id="db-instances" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px"></div>
+      <div id="db-running-note" class="tiny muted" style="margin-bottom:12px"></div>
       <div id="db-notice"></div>
       <div class="card" id="db-list-card" style="display:none">
         <div class="card-head"><div><h3>数据库列表</h3></div></div>
@@ -40,6 +41,13 @@ export async function render(root, ctx) {
       }
       const list = await api.databaseList(state.container);
       state.databases = list.databases || [];
+      // 容器可能在查询时被自动启动，重新读取实例状态。
+      const refreshed = await api.databases();
+      state.instances = refreshed.instances || state.instances;
+      if (!state.instances.some((i) => i.container === state.container)) {
+        state.container = state.instances[0]?.container || '';
+      }
+      renderInstances();
       renderTable();
       if (notify) toast('已刷新');
     } catch (err) {
@@ -53,6 +61,7 @@ export async function render(root, ctx) {
     const createBtn = root.querySelector('#db-create');
     if (!state.instances.length) {
       box.innerHTML = '';
+      root.querySelector('#db-running-note').textContent = '';
       listCard.style.display = 'none';
       createBtn.disabled = true;
       root.querySelector('#db-notice').innerHTML = emptyState({
@@ -67,7 +76,12 @@ export async function render(root, ctx) {
     root.querySelector('#db-notice').innerHTML = '';
     box.innerHTML = state.instances.map((i) => `<button type="button" class="btn ${i.container === state.container ? 'btn-primary' : 'btn-ghost'} btn-sm" data-instance="${esc(i.container)}">
       ${esc(i.type === 'mariadb' ? 'MariaDB' : 'MySQL')} ${esc(i.version)} <span class="mono tiny">:${i.port}</span>
+      <span class="db-inst-state ${i.status === 'running' ? 'on' : 'off'}">${i.status === 'running' ? '运行中' : '已停止'}</span>
     </button>`).join('');
+    const running = state.instances.filter((i) => i.status === 'running');
+    root.querySelector('#db-running-note').textContent = running.length
+      ? `当前运行：${running.map((i) => `${i.type === 'mariadb' ? 'MariaDB' : 'MySQL'} ${i.version} :${i.port}`).join('、')}`
+      : '当前没有运行实例，选择实例后会自动启动';
     box.querySelectorAll('[data-instance]').forEach((b) => {
       b.addEventListener('click', async () => {
         state.container = b.dataset.instance;
