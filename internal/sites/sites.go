@@ -251,15 +251,15 @@ func (m *Manager) Validate(p Params) error {
 		return err
 	}
 	switch p.Type {
-	case "static", "php", "proxy":
+	case "static", "html", "other", "php", "proxy", "java", "node", "go", "python", "dotnet":
 	case "":
 		p.Type = "static"
 	default:
-		return errors.New("网站类型只能是 static / php / proxy")
+		return errors.New("不支持的网站项目类型")
 	}
-	if p.Type == "proxy" {
+	if p.Type == "proxy" || isAppType(p.Type) {
 		if !proxyRe.MatchString(strings.TrimSpace(p.ProxyTo)) {
-			return errors.New("反向代理地址格式不正确，例如 http://127.0.0.1:3000")
+			return errors.New("项目地址格式不正确，例如 http://127.0.0.1:3000")
 		}
 	}
 	if p.Template == "" {
@@ -290,6 +290,14 @@ func (m *Manager) Validate(p Params) error {
 }
 
 var proxyRe = regexp.MustCompile(`^https?://[a-zA-Z0-9\.\-_\[\]:]+(:\d{1,5})?(/[^\s]*)?$`)
+
+func isAppType(t string) bool {
+	switch t {
+	case "java", "node", "go", "python", "dotnet":
+		return true
+	}
+	return false
+}
 
 // siteNames 返回 Nginx server_name 使用的域名列表。
 func siteNames(p Params) []string {
@@ -347,7 +355,7 @@ func (m *Manager) Render(p Params) string {
 	b.WriteString("    error_log " + filepath.Join(m.cfg.LogDir, domain+".error.log") + ";\n\n")
 	b.WriteString("    client_max_body_size 100m;\n\n")
 
-	if p.Type == "proxy" {
+	if p.Type == "proxy" || isAppType(p.Type) {
 		b.WriteString("    location / {\n")
 		b.WriteString("        proxy_pass " + strings.TrimSpace(p.ProxyTo) + ";\n")
 		b.WriteString("        proxy_http_version 1.1;\n")

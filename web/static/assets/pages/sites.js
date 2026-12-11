@@ -6,6 +6,7 @@ import {
 } from '../ui.js';
 
 let data = null;
+const APP_TYPES = ['java', 'node', 'go', 'python', 'dotnet'];
 
 export async function render(root, ctx) {
   root.innerHTML = `
@@ -16,17 +17,36 @@ export async function render(root, ctx) {
         <button class="btn btn-primary" id="site-create">${icon('plus', 15)} 新建网站</button>
       </div>
       <div id="site-notice"></div>
+      <div class="tabs project-tabs" id="site-tabs">
+        ${[
+          ['all', '全部'], ['php', 'PHP项目'], ['java', 'Java项目'], ['node', 'Node项目'],
+          ['go', 'Go项目'], ['python', 'Python项目'], ['dotnet', 'Net项目'],
+          ['proxy', '反向代理'], ['html', 'HTML项目'], ['other', '其他项目'],
+        ].map(([key, label]) => `<button class="tab${key === 'all' ? ' active' : ''}" type="button" data-project="${key}">${label}</button>`).join('')}
+      </div>
       <div id="site-list"></div>
     </div>`;
 
   document.getElementById('site-refresh').addEventListener('click', () => load(true));
   document.getElementById('site-scan').addEventListener('click', openScan);
+  let activeType = 'all';
+  const projectType = (site) => {
+    if (site.type === 'static' || site.type === 'html') return 'html';
+    return site.type || 'php';
+  };
+  document.getElementById('site-tabs').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-project]');
+    if (!b) return;
+    activeType = b.dataset.project;
+    document.querySelectorAll('#site-tabs .tab').forEach((t) => t.classList.toggle('active', t === b));
+    renderList();
+  });
   document.getElementById('site-create').addEventListener('click', () => {
     if (!data?.nginx?.installed) {
       toast('需要先安装 Nginx 才能建站', 'warn');
       return;
     }
-    openSiteModal(null);
+    openSiteModal(null, activeType === 'all' ? 'php' : activeType);
   });
   if (data) {
     renderNotice();
@@ -66,8 +86,9 @@ export async function render(root, ctx) {
 
   function renderList() {
     const box = document.getElementById('site-list');
-    const sites = data?.sites || [];
-    if (!sites.length) {
+    const allSites = data?.sites || [];
+    const sites = activeType === 'all' ? allSites : allSites.filter((s) => projectType(s) === activeType);
+    if (!allSites.length) {
       box.innerHTML = emptyState({
         iconName: 'globe', title: '还没有网站',
         action: data?.nginx?.installed
@@ -75,6 +96,16 @@ export async function render(root, ctx) {
           : '',
       });
       box.querySelector('#empty-create')?.addEventListener('click', () => openSiteModal(null));
+      return;
+    }
+    if (!sites.length) {
+      box.innerHTML = emptyState({
+        iconName: 'globe', title: '这个分类下还没有项目',
+        action: data?.nginx?.installed
+          ? '<button class="btn btn-primary" id="empty-create">新建项目</button>'
+          : '',
+      });
+      box.querySelector('#empty-create')?.addEventListener('click', () => openSiteModal(null, activeType));
       return;
     }
     box.innerHTML = `<div class="grid grid-auto">${sites.map(siteCard).join('')}</div>`;
@@ -91,10 +122,14 @@ export async function render(root, ctx) {
 
   function siteCard(site) {
     const running = site.enabled && site.enabled_now;
+    const typeLabel = {
+      php: 'PHP', html: 'HTML', proxy: '反向代理', java: 'Java', node: 'Node',
+      go: 'Go', python: 'Python', dotnet: '.NET', other: '其他', static: 'HTML',
+    }[site.type] || '项目';
     const badges = [
       running ? badge('运行中', 'green', true) : badge('已停用', 'gray'),
       site.ssl ? badge('HTTPS', 'blue') : badge('未启用 SSL', 'amber'),
-      site.type === 'php' ? badge(`PHP ${site.php_version || ''}`.trim(), 'gray') : '',
+      badge(site.type === 'php' ? `PHP ${site.php_version || ''}`.trim() : typeLabel, 'gray'),
       site.type === 'proxy' ? badge('反向代理', 'gray') : '',
       site.imported ? badge('导入（只读）', 'gray') : '',
       site.config_exists ? '' : badge('配置缺失', 'red'),
@@ -179,7 +214,7 @@ export async function render(root, ctx) {
     return m;
   }
 
-  function openSiteModal(site) {
+  function openSiteModal(site, presetType = 'php') {
     const isEdit = !!site;
     const templates = data?.templates || [];
     const phpVersions = data?.nginx?.php_versions || [];
@@ -225,10 +260,19 @@ export async function render(root, ctx) {
           </label>
           <label class="field"><span class="label">网站类型</span>
             <select class="select" id="f-type">
-              <option value="static">静态网站（HTML / Vue / React）</option>
-              <option value="php">PHP 网站（WordPress / ThinkPHP）</option>
-              <option value="proxy">反向代理（Node / Java / Python 服务）</option>
+              <option value="php">PHP 项目</option>
+              <option value="html">HTML / 静态项目</option>
+              <option value="java">Java 项目</option>
+              <option value="node">Node 项目</option>
+              <option value="go">Go 项目</option>
+              <option value="python">Python 项目</option>
+              <option value="dotnet">.NET 项目</option>
+              <option value="proxy">反向代理</option>
+              <option value="other">其他项目</option>
             </select>
+          </label>
+          <label class="field span-2" id="f-app-proxy-wrap" style="display:none"><span class="label">项目地址</span>
+            <input class="input mono" id="f-app-proxy" placeholder="http://127.0.0.1:8080" value="${esc(site?.proxy_to || '')}" />
           </label>
           <label class="field"><span class="label">备注（可选）</span>
             <input class="input" id="f-remark" placeholder="例如：公司官网" value="${esc(site?.remark || '')}" />
@@ -290,7 +334,7 @@ export async function render(root, ctx) {
         </div>
       </div>`;
 
-    body.querySelector('#f-type').value = site?.type || 'static';
+    body.querySelector('#f-type').value = site?.type === 'static' ? 'html' : (site?.type || presetType || 'php');
     const phpSel = body.querySelector('#f-php');
     const wantedPHP = site?.php_addr
       ? `docker:${site.php_version || ''}|${site.php_addr}`
@@ -326,7 +370,13 @@ export async function render(root, ctx) {
       panels.forEach((p) => { p.style.display = p.dataset.sitePanel === name ? '' : 'none'; });
     };
     tabs.forEach((b) => b.addEventListener('click', () => showTab(b.dataset.siteTab)));
-    showTab('domain');
+    showTab(!isEdit && APP_TYPES.includes(typeSel.value) ? 'directory' : 'domain');
+    const appProxyWrap = body.querySelector('#f-app-proxy-wrap');
+    const syncAppProxy = () => {
+      appProxyWrap.style.display = APP_TYPES.includes(typeSel.value) ? '' : 'none';
+    };
+    typeSel.addEventListener('change', syncAppProxy);
+    syncAppProxy();
 
     const domainInput = body.querySelector('#f-domain');
     const rootInput = body.querySelector('#f-root');
@@ -406,10 +456,12 @@ export async function render(root, ctx) {
               ],
               root_path: rootInput.value.trim(),
               type: typeSel.value,
-              proxy_to: body.querySelector('#f-proxy').value.trim(),
+              proxy_to: APP_TYPES.includes(typeSel.value)
+                ? body.querySelector('#f-app-proxy').value.trim()
+                : body.querySelector('#f-proxy').value.trim(),
               php_version: body.querySelector('#f-php')?.value || '',
               template: templateSel.value,
-              rewrite: typeSel.value === 'proxy' ? '' : rewriteInput.value.trim(),
+              rewrite: typeSel.value === 'proxy' || APP_TYPES.includes(typeSel.value) ? '' : rewriteInput.value.trim(),
               php_version: phpSel.value.startsWith('sys:') ? phpSel.value.slice(4) : phpSel.value.split('|')[0].replace(/^docker:/, ''),
               php_addr: phpSel.value.startsWith('docker:') ? phpSel.value.split('|')[1] : '',
               custom: body.querySelector('#f-custom').value,

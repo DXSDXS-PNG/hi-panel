@@ -433,6 +433,9 @@ code, .code {
 .tab:hover { color: var(--text); background: var(--surface-2); }
 .tab.active { color: var(--primary); }
 .tab.active::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: -1px; height: 2px; background: var(--primary); border-radius: 2px; }
+.project-tabs { overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; }
+.project-tabs::-webkit-scrollbar { display: none; }
+.project-tabs .tab { flex: none; white-space: nowrap; }
 
 .progress { height: 7px; border-radius: 999px; background: var(--surface-3); overflow: hidden; }
 .progress > span { display: block; height: 100%; background: var(--primary); border-radius: 999px; }
