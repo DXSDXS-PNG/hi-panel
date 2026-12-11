@@ -444,18 +444,23 @@ async function openTaskProgress() {
     onClose: () => { if (timer) clearInterval(timer); },
   });
   const box = body.querySelector('#task-progress-list');
+  const openState = new Map();
+  box.addEventListener('toggle', (e) => {
+    if (e.target.matches?.('.task-item')) openState.set(e.target.dataset.job, e.target.open);
+  }, true);
 
   const taskName = (job) => job.title || job.app_id || job.id || '任务';
   const taskItem = (job) => {
     const p = Math.max(0, Math.min(100, Number(job.progress) || 0));
     const running = job.status === 'running';
     const failed = job.status === 'failed';
+    const open = openState.has(job.id) ? openState.get(job.id) : (running || failed);
     const badgeHtml = running
       ? '<span class="badge badge-blue">进行中</span>'
       : failed
         ? '<span class="badge badge-red">失败</span>'
         : '<span class="badge badge-green">成功</span>';
-    return `<details class="task-item" ${running || failed ? 'open' : ''}>
+    return `<details class="task-item" data-job="${esc(job.id)}" ${open ? 'open' : ''}>
       <summary>
         <span class="task-name">${esc(taskName(job))}</span>
         ${badgeHtml}
