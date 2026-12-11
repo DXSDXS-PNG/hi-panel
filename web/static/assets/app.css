@@ -584,6 +584,9 @@ code, .code {
 .site-card .globe svg { width: 20px; height: 20px; }
 .site-card h4 { margin: 0; font-size: 15px; letter-spacing: -0.1px; overflow-wrap: anywhere; }
 .site-card .path { font-family: var(--mono); font-size: 11.5px; color: var(--muted); overflow-wrap: anywhere; }
+.site-card .site-path { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; margin: 3px 0 0; padding: 2px 0; border: none; background: none; text-align: left; cursor: pointer; }
+.site-card .site-path:hover { color: var(--primary); }
+.site-card .site-path svg { flex: none; }
 .site-card .foot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .site-card .foot .right { margin-left: auto; display: flex; gap: 4px; }
 

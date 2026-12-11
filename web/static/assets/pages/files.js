@@ -21,6 +21,8 @@ let page = 1;
 const pageSize = 20;
 
 export async function render(root, ctx) {
+  const hashQuery = new URLSearchParams((location.hash.split('?')[1] || ''));
+  const requestedPath = hashQuery.get('path') || '';
   root.innerHTML = `
     <div class="page">
       <div class="page-actions">
@@ -159,6 +161,9 @@ export async function render(root, ctx) {
       const data = await api.files(path || '');
       cwd = data.path;
       lastPath = cwd;
+      if (location.hash.startsWith('#/files')) {
+        history.replaceState(null, '', `#/files?path=${encodeURIComponent(cwd)}`);
+      }
       parent = data.parent || '';
       roots = data.roots || [];
       entries = data.entries || [];
@@ -561,7 +566,7 @@ export async function render(root, ctx) {
     }
   });
 
-  await load(lastPath || '');
+  await load(requestedPath || lastPath || '');
 }
 
 // ---------- 工具 ----------

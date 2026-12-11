@@ -114,6 +114,9 @@ export async function render(root, ctx) {
       if (site) openSiteModal(site);
     }));
     box.querySelectorAll('[data-toggle]').forEach((b) => b.addEventListener('click', () => toggleSite(b)));
+    box.querySelectorAll('[data-dir]').forEach((b) => b.addEventListener('click', () => {
+      location.hash = `#/files?path=${encodeURIComponent(b.dataset.dir)}`;
+    }));
     box.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', () => {
       const site = sites.find((s) => s.domain === b.dataset.del);
       if (site) deleteSite(site);
@@ -139,7 +142,7 @@ export async function render(root, ctx) {
         <div class="globe">${icon('globe', 20)}</div>
         <div class="grow">
           <h4>${esc(site.domain)}</h4>
-          <div class="path">${esc(site.root_path)}</div>
+          <button class="path site-path" type="button" data-dir="${esc(site.root_path)}" title="打开网站目录">${icon('folder', 12)} ${esc(site.root_path)}</button>
           ${site.domains?.length > 1 ? `<div class="tiny muted">${esc(site.domains.slice(1).join(', '))}</div>` : ''}
         </div>
         <a class="btn-icon" href="${site.ssl ? 'https' : 'http'}://${esc(site.domain)}" target="_blank" rel="noreferrer" title="打开网站">${icon('external', 16)}</a>
