@@ -232,7 +232,8 @@ export function modal(options) {
     if (e.key === 'Escape' && dismissible) close();
   };
   backdrop.addEventListener('click', (e) => {
-    if (e.target === backdrop && dismissible) close();
+    // 只允许通过关闭按钮、取消按钮或 Esc 退出，点击遮罩不关闭，避免误触。
+    if (e.target === backdrop) e.stopPropagation();
   });
   wrap.querySelector('[data-close]').addEventListener('click', () => close());
   document.addEventListener('keydown', onKey);
