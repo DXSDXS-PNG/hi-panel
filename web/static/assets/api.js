@@ -164,6 +164,7 @@ export const api = {
   backupDatabase: (container, name) => request('/api/databases/backup', { method: 'POST', body: { container, name } }),
   installApp: (id) => request('/api/apps/install', { method: 'POST', body: { id } }),
   appJob: (id) => request(`/api/apps/job?id=${encodeURIComponent(id)}`),
+  appHistory: () => request('/api/apps/history'),
   controlApp: (id, action) => request('/api/apps/control', { method: 'POST', body: { id, action } }),
   phpApps: () => request('/api/apps/php'),
   phpPort: (port) => request(`/api/apps/php/port?port=${encodeURIComponent(port)}`),

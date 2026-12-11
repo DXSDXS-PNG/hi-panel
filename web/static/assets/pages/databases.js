@@ -42,13 +42,6 @@ export async function render(root, ctx) {
       const list = await api.databaseList(state.container);
       state.databases = list.databases || [];
       state.stopped = false;
-      // 容器可能在查询时被自动启动，重新读取实例状态。
-      const refreshed = await api.databases();
-      state.instances = refreshed.instances || state.instances;
-      if (!state.instances.some((i) => i.container === state.container)) {
-        state.container = state.instances[0]?.container || '';
-      }
-      renderInstances();
       renderTable();
       if (notify) toast('已刷新');
     } catch (err) {

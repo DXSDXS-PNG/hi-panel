@@ -436,6 +436,7 @@ async function openTaskProgress() {
   const known = new Map();
   for (const task of listTasks()) known.set(task.id, task);
   let timer = null;
+  let historyLoaded = false;
   const m = modal({
     title: '任务进度',
     size: 'wide',
@@ -497,9 +498,13 @@ async function openTaskProgress() {
   const refresh = async () => {
     try {
       for (const task of listTasks()) known.set(task.id, task);
+      if (!historyLoaded) {
+        const history = await api.appHistory();
+        for (const job of history.jobs || []) known.set(job.id, job);
+        historyLoaded = true;
+      }
       const active = await api.activeTasks();
       const ids = new Set((active.jobs || []).map((j) => j.id));
-      for (const job of active.history || []) known.set(job.id, job);
       for (const id of [...known.keys()]) {
         if (!ids.has(id) && known.get(id)?.status === 'running' && !known.get(id)?.local) {
           const job = await api.appJob(id);
