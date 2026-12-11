@@ -75,7 +75,7 @@ func New(cfg *config.Config, cfgPath string, st *store.Store, auditor *store.Aud
 	s.Sys = sysinfo.New(2*time.Second, 150)
 	s.Sites = sites.New(cfg.Nginx, cfg.WebRoot, cfg.AllowedRoots)
 	s.SSL = sslcert.New(cfg.Acme, filepath.Join(cfg.DataDir, "certs"))
-	s.Apps = appstore.New()
+	s.Apps = appstore.New(cfg.DataDir)
 	s.Cron = cronjob.New("/etc/cron.d/hello-panel")
 	s.mux = s.routes()
 	return s, nil

@@ -561,6 +561,17 @@ code, .code {
 .log-line { display: block; }
 .log-line:hover { background: rgba(148, 163, 184, 0.08); }
 
+.task-group { display: grid; gap: 8px; margin-bottom: 16px; }
+.task-group-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; font-weight: 700; color: var(--text-2); padding: 0 2px 2px; }
+.task-item { border: 1px solid var(--border); border-radius: 10px; background: var(--surface); overflow: hidden; }
+.task-item summary { display: flex; align-items: center; gap: 8px; padding: 11px 12px; cursor: pointer; list-style: none; }
+.task-item summary::-webkit-details-marker { display: none; }
+.task-name { flex: 1; min-width: 0; font-weight: 600; font-size: 13px; overflow-wrap: anywhere; }
+.task-caret { color: var(--muted); display: inline-flex; transition: transform 0.15s ease; }
+.task-item[open] .task-caret { transform: rotate(180deg); }
+.task-log { padding: 0 12px 12px; }
+.task-log .log-view { max-height: 260px; margin: 0; }
+
 /* ---------- 统计小块 ---------- */
 
 .mini { display: grid; gap: 4px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); }

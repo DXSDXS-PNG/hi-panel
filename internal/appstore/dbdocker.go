@@ -201,11 +201,13 @@ func (m *Manager) StartDBInstall(opts DBInstallOptions) (*Job, error) {
 	m.jobs[job.ID] = job
 	m.trimJobsLocked()
 	m.mu.Unlock()
+	m.saveJobs()
 	go m.runDBInstall(job, container, img, opts)
 	return job, nil
 }
 
 func (m *Manager) runDBInstall(job *Job, container string, img DBImage, opts DBInstallOptions) {
+	defer m.saveJobs()
 	defer func() {
 		m.mu.Lock()
 		job.FinishedAt = time.Now()

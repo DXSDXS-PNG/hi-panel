@@ -194,12 +194,14 @@ func (m *Manager) StartPHPInstall(opts PHPInstallOptions) (*Job, error) {
 	m.jobs[job.ID] = job
 	m.trimJobsLocked()
 	m.mu.Unlock()
+	m.saveJobs()
 
 	go m.runPHPInstall(job, container, opts, exts)
 	return job, nil
 }
 
 func (m *Manager) runPHPInstall(job *Job, container string, opts PHPInstallOptions, exts []string) {
+	defer m.saveJobs()
 	defer func() {
 		m.mu.Lock()
 		job.FinishedAt = time.Now()

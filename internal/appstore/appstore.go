@@ -8,6 +8,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"net"
 	"os"
@@ -52,14 +53,20 @@ type Job struct {
 
 // Manager 管理运行环境检测与安装任务。
 type Manager struct {
-	mu      sync.Mutex
-	jobs    map[string]*Job
-	running bool
+	mu       sync.Mutex
+	jobs     map[string]*Job
+	running  bool
+	jobsFile string
 }
 
-// New 创建应用商店管理器。
-func New() *Manager {
-	return &Manager{jobs: map[string]*Job{}}
+// New 创建应用商店管理器；传入 dataDir 时会持久化任务历史。
+func New(dataDir ...string) *Manager {
+	m := &Manager{jobs: map[string]*Job{}}
+	if len(dataDir) > 0 && dataDir[0] != "" {
+		m.jobsFile = filepath.Join(dataDir[0], "appstore-jobs.json")
+		m.loadJobs()
+	}
+	return m
 }
 
 type appDef struct {
@@ -196,12 +203,14 @@ func (m *Manager) StartInstall(id string) (*Job, error) {
 	m.jobs[job.ID] = job
 	m.trimJobsLocked()
 	m.mu.Unlock()
+	m.saveJobs()
 
 	go m.runInstall(job, target, def, pm)
 	return job, nil
 }
 
 func (m *Manager) runInstall(job *Job, target *App, def *appDef, pm string) {
+	defer m.saveJobs()
 	defer func() {
 		m.mu.Lock()
 		m.running = false
@@ -368,6 +377,60 @@ func (m *Manager) Active() []Job {
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].StartedAt.Before(out[j].StartedAt) })
 	return out
+}
+
+func (m *Manager) loadJobs() {
+	data, err := os.ReadFile(m.jobsFile)
+	if err != nil {
+		return
+	}
+	var list []*Job
+	if json.Unmarshal(data, &list) != nil {
+		return
+	}
+	now := time.Now()
+	for _, j := range list {
+		if j == nil || j.ID == "" {
+			continue
+		}
+		if j.Status == "running" {
+			j.Status = "failed"
+			j.FinishedAt = now
+			j.Log += "\n面板在任务完成前重启，任务已中断。\n"
+		}
+		m.jobs[j.ID] = j
+	}
+	m.trimJobsLocked()
+}
+
+func (m *Manager) saveJobs() {
+	m.mu.Lock()
+	list := make([]*Job, 0, len(m.jobs))
+	for _, j := range m.jobs {
+		cp := *j
+		list = append(list, &cp)
+	}
+	sort.Slice(list, func(i, j int) bool { return list[i].StartedAt.Before(list[j].StartedAt) })
+	if len(list) > 20 {
+		list = list[len(list)-20:]
+	}
+	path := m.jobsFile
+	m.mu.Unlock()
+	if path == "" {
+		return
+	}
+	data, err := json.MarshalIndent(list, "", "  ")
+	if err != nil {
+		return
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
+		return
+	}
+	tmp := path + ".tmp"
+	if err := os.WriteFile(tmp, data, 0o600); err != nil {
+		return
+	}
+	_ = os.Rename(tmp, path)
 }
 
 func (m *Manager) trimJobsLocked() {

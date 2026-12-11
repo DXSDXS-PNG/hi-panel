@@ -444,34 +444,57 @@ async function openTaskProgress() {
     onClose: () => { if (timer) clearInterval(timer); },
   });
   const box = body.querySelector('#task-progress-list');
+
+  const taskName = (job) => job.title || job.app_id || job.id || '任务';
+  const taskItem = (job) => {
+    const p = Math.max(0, Math.min(100, Number(job.progress) || 0));
+    const running = job.status === 'running';
+    const failed = job.status === 'failed';
+    const badgeHtml = running
+      ? '<span class="badge badge-blue">进行中</span>'
+      : failed
+        ? '<span class="badge badge-red">失败</span>'
+        : '<span class="badge badge-green">成功</span>';
+    return `<details class="task-item" ${running || failed ? 'open' : ''}>
+      <summary>
+        <span class="task-name">${esc(taskName(job))}</span>
+        ${badgeHtml}
+        <span class="mono tiny">${p}%</span>
+        <span class="task-caret">${icon('chevron-down', 14)}</span>
+      </summary>
+      <div class="task-log"><pre class="log-view">${esc(job.log || '暂无日志')}</pre></div>
+    </details>`;
+  };
+
   const render = () => {
-    const jobs = [...known.values()];
+    const jobs = [...known.values()].sort((a, b) => {
+      const ta = Date.parse(a.started_at || '') || 0;
+      const tb = Date.parse(b.started_at || '') || 0;
+      return tb - ta;
+    });
     if (!jobs.length) {
-      box.innerHTML = '<div class="empty" style="padding:26px"><div class="ico">' + icon('box', 24) + '</div><h4>没有正在进行的任务</h4></div>';
+      box.innerHTML = '<div class="empty" style="padding:26px"><div class="ico">' + icon('box', 24) + '</div><h4>暂无任务记录</h4></div>';
       return;
     }
-    box.innerHTML = jobs.map((job) => {
-      const p = Math.max(0, Math.min(100, Number(job.progress) || 0));
-      const status = job.status === 'running'
-        ? '<span class="badge badge-blue">进行中</span>'
-        : job.status === 'success'
-          ? '<span class="badge badge-green">已完成</span>'
-          : '<span class="badge badge-red">失败</span>';
-      return `<div style="border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:10px">
-        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-          <strong style="flex:1">${esc(job.app_id)}</strong>${status}<span class="mono tiny">${p}%</span>
-        </div>
-        <div class="meter" style="margin:8px 0 10px"><span style="width:${p}%"></span></div>
-        <pre class="log-view" style="max-height:180px;margin:0">${esc(job.log || '')}</pre>
-      </div>`;
-    }).join('');
-    box.querySelectorAll('.log-view').forEach((pre) => { pre.scrollTop = pre.scrollHeight; });
+    const groups = [
+      ['running', '进行中', jobs.filter((j) => j.status === 'running')],
+      ['success', '安装成功', jobs.filter((j) => j.status === 'success')],
+      ['failed', '安装失败', jobs.filter((j) => j.status !== 'running' && j.status !== 'success')],
+    ];
+    box.innerHTML = groups.filter(([, , items]) => items.length).map(([key, label, items]) => `
+      <div class="task-group task-group-${key}">
+        <div class="task-group-head"><span>${label}</span><span class="tiny muted">${items.length}</span></div>
+        ${items.map(taskItem).join('')}
+      </div>`).join('');
+    box.querySelectorAll('.task-item[open] .log-view').forEach((pre) => { pre.scrollTop = pre.scrollHeight; });
   };
+
   const refresh = async () => {
     try {
       for (const task of listTasks()) known.set(task.id, task);
       const active = await api.activeTasks();
       const ids = new Set((active.jobs || []).map((j) => j.id));
+      for (const job of active.history || []) known.set(job.id, job);
       for (const id of [...known.keys()]) {
         if (!ids.has(id) && known.get(id)?.status === 'running' && !known.get(id)?.local) {
           const job = await api.appJob(id);

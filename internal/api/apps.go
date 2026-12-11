@@ -18,7 +18,7 @@ func (s *Server) handleApps(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleAppsActive(w http.ResponseWriter, r *http.Request) {
-	ok(w, map[string]any{"jobs": s.Apps.Active()})
+	ok(w, map[string]any{"jobs": s.Apps.Active(), "history": s.Apps.Jobs()})
 }
 
 func (s *Server) handleDB(w http.ResponseWriter, r *http.Request) {
