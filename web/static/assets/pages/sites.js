@@ -108,7 +108,7 @@ export async function render(root, ctx) {
       box.querySelector('#empty-create')?.addEventListener('click', () => openSiteModal(null, activeType));
       return;
     }
-    box.innerHTML = `<div class="grid grid-auto">${sites.map(siteCard).join('')}</div>`;
+    box.innerHTML = `<div class="site-rows">${sites.map(siteRow).join('')}</div>`;
     box.querySelectorAll('[data-manage]').forEach((b) => b.addEventListener('click', () => {
       const site = sites.find((s) => s.domain === b.dataset.manage);
       if (site) openSiteModal(site);
@@ -123,40 +123,36 @@ export async function render(root, ctx) {
     }));
   }
 
-  function siteCard(site) {
+  function siteRow(site) {
     const running = site.enabled && site.enabled_now;
     const typeLabel = {
       php: 'PHP', html: 'HTML', proxy: '反向代理', java: 'Java', node: 'Node',
       go: 'Go', python: 'Python', dotnet: '.NET', other: '其他', static: 'HTML',
     }[site.type] || '项目';
-    const badges = [
-      running ? badge('运行中', 'green', true) : badge('已停用', 'gray'),
-      site.ssl ? badge('HTTPS', 'blue') : badge('未启用 SSL', 'amber'),
-      badge(site.type === 'php' ? `PHP ${site.php_version || ''}`.trim() : typeLabel, 'gray'),
-      site.type === 'proxy' ? badge('反向代理', 'gray') : '',
-      site.imported ? badge('导入（只读）', 'gray') : '',
-      site.config_exists ? '' : badge('配置缺失', 'red'),
-    ].filter(Boolean).join('');
-    return `<div class="card site-card">
-      <div class="head">
-        <div class="globe">${icon('globe', 20)}</div>
-        <div class="grow">
+    return `<div class="site-row">
+      <div class="site-main">
+        <div class="globe">${icon('globe', 19)}</div>
+        <div class="site-title">
           <h4>${esc(site.domain)}</h4>
-          <button class="path site-path" type="button" data-dir="${esc(site.root_path)}" title="打开网站目录">${icon('folder', 12)} ${esc(site.root_path)}</button>
           ${site.domains?.length > 1 ? `<div class="tiny muted">${esc(site.domains.slice(1).join(', '))}</div>` : ''}
         </div>
-        <a class="btn-icon" href="${site.ssl ? 'https' : 'http'}://${esc(site.domain)}" target="_blank" rel="noreferrer" title="打开网站">${icon('external', 16)}</a>
       </div>
-      <div class="foot">
-        ${badges}
+      <button class="site-path" type="button" data-dir="${esc(site.root_path)}" title="打开网站目录">${icon('folder', 13)} ${esc(site.root_path)}</button>
+      <div class="site-meta">
+        ${running ? badge('运行中', 'green', true) : badge('已停用', 'gray')}
+        ${badge(site.type === 'php' ? `PHP ${site.php_version || ''}`.trim() : typeLabel, 'gray')}
+        ${site.ssl ? badge('HTTPS', 'blue') : badge('未启用 SSL', 'amber')}
         ${site.cert_days >= 0 ? `<span class="tiny ${site.cert_days < 7 ? 'warn-text' : 'muted'}">证书 ${site.cert_days} 天</span>` : ''}
-        <span class="right">
-          ${site.imported
-            ? `<span class="tiny muted">原配置由外部管理，面板只读</span>`
-            : `<button class="btn btn-ghost btn-sm" data-manage="${esc(site.domain)}">${icon('settings', 14)} 管理</button>
-               <button class="btn-icon" data-toggle="${esc(site.domain)}" title="${site.enabled ? '停用' : '启用'}">${icon(site.enabled ? 'pause' : 'play', 15)}</button>
-               <button class="btn-icon danger" data-del="${esc(site.domain)}" title="删除">${icon('trash', 15)}</button>`}
-        </span>
+        ${site.imported ? badge('导入', 'gray') : ''}
+        ${site.config_exists ? '' : badge('配置缺失', 'red')}
+      </div>
+      <div class="site-actions">
+        <a class="btn-icon" href="${site.ssl ? 'https' : 'http'}://${esc(site.domain)}" target="_blank" rel="noreferrer" title="打开网站">${icon('external', 16)}</a>
+        ${site.imported
+          ? '<span class="tiny muted">只读</span>'
+          : `<button class="btn btn-ghost btn-sm" data-manage="${esc(site.domain)}">${icon('settings', 14)} 管理</button>
+             <button class="btn-icon" data-toggle="${esc(site.domain)}" title="${site.enabled ? '停用' : '启用'}">${icon(site.enabled ? 'pause' : 'play', 15)}</button>
+             <button class="btn-icon danger" data-del="${esc(site.domain)}" title="删除">${icon('trash', 15)}</button>`}
       </div>
     </div>`;
   }

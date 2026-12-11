@@ -578,6 +578,32 @@ code, .code {
 
 /* ---------- 站点卡片 ---------- */
 
+.site-rows { display: grid; gap: 8px; }
+.site-row {
+  display: grid; grid-template-columns: minmax(190px, 1.05fr) minmax(220px, 1.8fr) auto auto;
+  align-items: center; gap: 14px; padding: 13px 16px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+  box-shadow: var(--shadow-sm); min-width: 0;
+}
+.site-main { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.site-main .globe { width: 36px; height: 36px; border-radius: 10px; background: var(--primary-50); color: var(--primary); display: grid; place-items: center; flex: none; }
+.site-main .globe svg { width: 19px; height: 19px; }
+.site-title { min-width: 0; }
+.site-title h4 { margin: 0; font-size: 14px; overflow-wrap: anywhere; }
+.site-title .tiny { overflow-wrap: anywhere; }
+.site-row .site-path { display: inline-flex; align-items: center; gap: 6px; min-width: 0; padding: 2px 0; border: none; background: none; color: var(--muted); text-align: left; cursor: pointer; font-family: var(--mono); font-size: 11.5px; overflow-wrap: anywhere; }
+.site-row .site-path:hover { color: var(--primary); }
+.site-row .site-path svg { flex: none; }
+.site-meta { display: flex; align-items: center; justify-content: flex-end; gap: 6px; flex-wrap: wrap; min-width: 0; }
+.site-actions { display: flex; align-items: center; justify-content: flex-end; gap: 4px; flex: none; }
+@media (max-width: 760px) {
+  .site-row { grid-template-columns: 1fr auto; gap: 8px 10px; padding: 12px; }
+  .site-main { grid-column: 1; grid-row: 1; }
+  .site-actions { grid-column: 2; grid-row: 1; }
+  .site-row .site-path { grid-column: 1 / -1; grid-row: 2; }
+  .site-meta { grid-column: 1 / -1; grid-row: 3; justify-content: flex-start; }
+}
+
 .site-card { display: grid; gap: 14px; padding: 18px; }
 .site-card .head { display: flex; align-items: flex-start; gap: 12px; }
 .site-card .globe { width: 40px; height: 40px; border-radius: 11px; background: var(--primary-50); color: var(--primary); display: grid; place-items: center; flex: none; }
