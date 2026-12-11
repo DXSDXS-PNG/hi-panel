@@ -12,7 +12,7 @@ export async function render(root, ctx) {
   root.innerHTML = `
     <div class="page">
       <div class="page-actions">
-        <button class="btn btn-ghost" id="site-scan">${icon('search', 15)} 扫描已有站点</button>
+        <input class="input" id="site-search" type="search" placeholder="搜索域名 / 目录 / 备注" style="width:240px;max-width:100%" />
         <button class="btn btn-ghost" id="site-refresh">${icon('refresh', 15)} 刷新</button>
         <button class="btn btn-primary" id="site-create">${icon('plus', 15)} 新建网站</button>
       </div>
@@ -28,8 +28,12 @@ export async function render(root, ctx) {
     </div>`;
 
   document.getElementById('site-refresh').addEventListener('click', () => load(true));
-  document.getElementById('site-scan').addEventListener('click', openScan);
   let activeType = 'all';
+  let siteQuery = '';
+  document.getElementById('site-search').addEventListener('input', (e) => {
+    siteQuery = e.target.value.trim().toLowerCase();
+    renderList();
+  });
   const projectType = (site) => {
     if (site.type === 'static' || site.type === 'html') return 'html';
     return site.type || 'php';
@@ -87,7 +91,12 @@ export async function render(root, ctx) {
   function renderList() {
     const box = document.getElementById('site-list');
     const allSites = data?.sites || [];
-    const sites = activeType === 'all' ? allSites : allSites.filter((s) => projectType(s) === activeType);
+    const sites = allSites.filter((s) => {
+      if (activeType !== 'all' && projectType(s) !== activeType) return false;
+      if (!siteQuery) return true;
+      return [s.domain, s.root_path, s.remark, ...(s.domains || [])]
+        .filter(Boolean).join(' ').toLowerCase().includes(siteQuery);
+    });
     if (!allSites.length) {
       box.innerHTML = emptyState({
         iconName: 'globe', title: '还没有网站',
@@ -100,7 +109,7 @@ export async function render(root, ctx) {
     }
     if (!sites.length) {
       box.innerHTML = emptyState({
-        iconName: 'globe', title: '这个分类下还没有项目',
+        iconName: 'globe', title: siteQuery ? '没有匹配的网站' : '这个分类下还没有项目',
         action: data?.nginx?.installed
           ? '<button class="btn btn-primary" id="empty-create">新建项目</button>'
           : '',

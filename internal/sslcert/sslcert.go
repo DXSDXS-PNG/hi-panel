@@ -42,7 +42,7 @@ func (m *Manager) Available() (bool, string) {
 		return false, "证书模块未启用（配置 acme.enabled=false）"
 	}
 	if m.AcmePath() == "" {
-		return false, "未检测到 acme.sh，可点击「安装 acme.sh」自动安装，或在服务器执行：curl https://get.acme.sh | sh -s email=你的邮箱"
+		return false, "未检测到 acme.sh，请重新运行面板安装脚本，或在服务器执行：curl https://get.acme.sh | sh -s email=你的邮箱"
 	}
 	return true, ""
 }

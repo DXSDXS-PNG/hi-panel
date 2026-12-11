@@ -20,7 +20,7 @@
 #   --base-url URL      二进制下载地址前缀（也可用环境变量 HP_DOWNLOAD_BASE）
 #   --token TOKEN       平台激活 token（可选）
 #   --platform URL      平台地址（可选）
-#   --email EMAIL       证书联系邮箱；填写后自动安装 acme.sh
+#   --email EMAIL       证书联系邮箱；用于 acme.sh 注册 CA
 #   --no-nginx          不自动安装 Nginx
 #   --open-firewall     自动放行面板端口（ufw / firewalld）
 #   --force             即使检测到已安装也强制覆盖二进制
@@ -83,7 +83,7 @@ usage() {
   --base-url URL      二进制下载地址前缀（也可用环境变量 HP_DOWNLOAD_BASE）
   --token TOKEN       平台激活 token（可选）
   --platform URL      平台地址（可选）
-  --email EMAIL       证书联系邮箱；填写后自动安装 acme.sh
+  --email EMAIL       证书联系邮箱；用于 acme.sh 注册 CA
   --no-nginx          不自动安装 Nginx
   --open-firewall     自动放行面板端口（ufw / firewalld）
   --force             即使检测到已安装也强制覆盖二进制
@@ -439,22 +439,29 @@ else
   warn "健康检查未通过，服务可能还在启动，请稍后访问面板"
 fi
 
-# ---------- 9. acme.sh（可选） ----------
+# ---------- 9. acme.sh ----------
 step 9 "配置免费证书工具"
 ACME_SH=""
 [ -x /root/.acme.sh/acme.sh ] && ACME_SH=/root/.acme.sh/acme.sh
 if command -v acme.sh >/dev/null 2>&1; then ACME_SH="$(command -v acme.sh)"; fi
 if [ -n "$ACME_SH" ]; then
   ok "acme.sh 已安装：$ACME_SH"
+elif ! command -v curl >/dev/null 2>&1; then
+  warn "未找到 curl，跳过 acme.sh；请先安装 curl 后重新运行安装脚本"
 elif [ -n "$ACME_EMAIL" ]; then
   info "正在安装 acme.sh…"
   if curl -fsS --max-time 120 https://get.acme.sh | sh -s email="$ACME_EMAIL" >>"$LOG_FILE" 2>&1; then
     ok "acme.sh 安装完成"
   else
-    warn "acme.sh 安装失败，可稍后在面板「SSL 证书」页面重试"
+    warn "acme.sh 安装失败，可稍后重新运行安装脚本"
   fi
 else
-  info "未指定 --email，跳过 acme.sh（之后可在面板「SSL 证书」里一键安装）"
+  info "正在安装 acme.sh…"
+  if curl -fsS --max-time 120 https://get.acme.sh | sh >>"$LOG_FILE" 2>&1; then
+    ok "acme.sh 安装完成"
+  else
+    warn "acme.sh 安装失败，可稍后重新运行安装脚本"
+  fi
 fi
 
 # ---------- 完成 ----------

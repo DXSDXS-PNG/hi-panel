@@ -11,7 +11,6 @@ export async function render(root, ctx) {
   root.innerHTML = `
     <div class="page">
       <div class="page-actions">
-        <button class="btn btn-ghost" id="ssl-acme">${icon('download', 15)} 安装 acme.sh</button>
         <button class="btn btn-ghost" id="ssl-refresh">${icon('refresh', 15)} 刷新</button>
         <button class="btn btn-primary" id="ssl-issue">${icon('shield', 15)} 申请证书</button>
       </div>
@@ -27,7 +26,6 @@ export async function render(root, ctx) {
 
   document.getElementById('ssl-refresh').addEventListener('click', () => load(true));
   document.getElementById('ssl-issue').addEventListener('click', () => openIssue());
-  document.getElementById('ssl-acme').addEventListener('click', () => openInstallAcme());
 
   async function load(notify = false) {
     try {
@@ -47,7 +45,7 @@ export async function render(root, ctx) {
     if (!data.available) {
       parts.push(notice('warn', `${esc(data.hint)}`));
     } else if (!data.acme_installed) {
-      parts.push(notice('warn', '未检测到 acme.sh。'));
+      parts.push(notice('warn', '未检测到 acme.sh，请重新运行面板安装脚本。'));
     }
     const failing = (data.certs || []).filter((c) => c.fail_count >= 3);
     if (failing.length) {
@@ -148,7 +146,7 @@ export async function render(root, ctx) {
 
   function openIssue(presetDomain = '') {
     if (!data?.available) {
-      toast('证书模块当前不可用，请先安装 acme.sh', 'warn');
+      toast('证书模块当前不可用，请重新运行面板安装脚本', 'warn');
       return;
     }
     const domains = (data.domains || []).filter((d) => d.enabled !== false && !d.imported);
@@ -351,40 +349,6 @@ export async function render(root, ctx) {
     } catch (err) {
       toast(err.message, 'error');
     }
-  }
-
-  function openInstallAcme() {
-    const body = `<label class="field"><span class="label">联系邮箱（用于 CA 注册，可选）</span>
-      <input class="input" id="acme-email" type="email" placeholder="you@example.com" value="${esc(data?.email || '')}" /></label>
-      <div id="acme-log" class="hidden"><pre class="log-view" style="max-height:240px"></pre></div>`;
-    const m = modal({
-      title: '安装 acme.sh',
-      body,
-      footer: [
-        { label: '取消', variant: 'btn-ghost' },
-        {
-          label: '开始安装', variant: 'btn-primary', icon: 'download',
-          onClick: async () => {
-            const email = m.root.querySelector('#acme-email').value.trim();
-            const box = m.root.querySelector('#acme-log');
-            const pre = box.querySelector('pre');
-            box.classList.remove('hidden');
-            pre.textContent = '正在下载并安装 acme.sh…';
-            try {
-              const res = await api.installAcme(email);
-              pre.textContent = res.log || '安装完成';
-              toast('acme.sh 安装成功');
-              load();
-              return true;
-            } catch (err) {
-              pre.textContent = `${err.message}\n\n${err.data?.log || ''}`;
-              return false;
-            }
-          },
-        },
-      ],
-    });
-    return m;
   }
 
   ctx.onCleanup(() => { data = null; });
