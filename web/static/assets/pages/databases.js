@@ -5,7 +5,7 @@ import {
   esc, icon, toast, modal, confirmDialog, badge, emptyState,
 } from '../ui.js';
 
-let state = { instances: [], container: '', databases: [] };
+let state = { instances: [], container: '', databases: [], stopped: false };
 
 export async function render(root, ctx) {
   root.innerHTML = `
@@ -41,6 +41,7 @@ export async function render(root, ctx) {
       }
       const list = await api.databaseList(state.container);
       state.databases = list.databases || [];
+      state.stopped = false;
       // 容器可能在查询时被自动启动，重新读取实例状态。
       const refreshed = await api.databases();
       state.instances = refreshed.instances || state.instances;
@@ -51,6 +52,12 @@ export async function render(root, ctx) {
       renderTable();
       if (notify) toast('已刷新');
     } catch (err) {
+      if (err.data?.stopped) {
+        state.stopped = true;
+        state.databases = [];
+        renderTable();
+        return;
+      }
       root.querySelector('#db-table').innerHTML = notice(err.message);
     }
   }
@@ -85,6 +92,7 @@ export async function render(root, ctx) {
     box.querySelectorAll('[data-instance]').forEach((b) => {
       b.addEventListener('click', async () => {
         state.container = b.dataset.instance;
+        state.stopped = false;
         renderInstances();
         await load();
       });
@@ -95,6 +103,25 @@ export async function render(root, ctx) {
     const box = root.querySelector('#db-table');
     if (!state.container) {
       box.innerHTML = '';
+      return;
+    }
+    if (state.stopped) {
+      box.innerHTML = `<div class="empty" style="padding:30px">
+        <div class="ico">${icon('database', 24)}</div>
+        <h4>数据库实例已停止</h4>
+        <p>启动后才能查看和管理数据库。启动此实例会停止其他 Docker 数据库。</p>
+        <button class="btn btn-primary" id="db-start-instance">${icon('play', 15)} 启动实例</button>
+      </div>`;
+      root.querySelector('#db-start-instance')?.addEventListener('click', async () => {
+        try {
+          await api.controlDB(state.container, 'start');
+          toast('数据库实例已启动');
+          state.stopped = false;
+          await load();
+        } catch (err) {
+          toast(err.message, 'error');
+        }
+      });
       return;
     }
     if (!state.databases.length) {
