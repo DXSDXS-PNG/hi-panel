@@ -175,6 +175,7 @@ func (s *Server) routes() *http.ServeMux {
 	mux.Handle("POST /api/backups/create", s.authed(s.handleBackupCreate))
 	mux.Handle("POST /api/backups/delete", s.authed(s.handleBackupDelete))
 	mux.Handle("POST /api/backups/restore", s.authed(s.handleBackupRestore))
+	mux.Handle("POST /api/backups/settings", s.authed(s.handleBackupSettings))
 
 	mux.Handle("GET /api/files", s.authed(s.handleFileList))
 	mux.Handle("GET /api/files/stat", s.authed(s.handleFileStat))

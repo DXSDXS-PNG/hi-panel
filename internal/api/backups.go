@@ -17,13 +17,17 @@ func (s *Server) handleBackupList(w http.ResponseWriter, r *http.Request) {
 		return nil
 	})
 	sort.Slice(items, func(i, j int) bool { return items[i].CreatedAt.After(items[j].CreatedAt) })
-	ok(w, map[string]any{"backups": items})
+	ok(w, map[string]any{"backups": items, "time": s.Cfg.BackupTime})
+}
+
+type backupSiteReq struct {
+	Domain       string `json:"domain"`
+	IncludeFiles bool   `json:"include_files"`
+	IncludeDB    bool   `json:"include_db"`
 }
 
 type backupCreateReq struct {
-	Sites        []string `json:"sites"`
-	IncludeFiles bool     `json:"include_files"`
-	IncludeDB    bool     `json:"include_db"`
+	Sites []backupSiteReq `json:"sites"`
 }
 
 func (s *Server) handleBackupCreate(w http.ResponseWriter, r *http.Request) {
@@ -36,30 +40,34 @@ func (s *Server) handleBackupCreate(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, CodeBadRequest, "请选择要备份的站点")
 		return
 	}
-	if !req.IncludeFiles && !req.IncludeDB {
-		fail(w, http.StatusBadRequest, CodeBadRequest, "请选择文件或数据库")
-		return
-	}
 	cur := s.current(r)
 	var created []store.Backup
 	var errs []string
-	for _, domain := range req.Sites {
+	for _, item := range req.Sites {
+		item.Domain = strings.TrimSpace(item.Domain)
+		if item.Domain == "" || (!item.IncludeFiles && !item.IncludeDB) {
+			continue
+		}
 		var site store.Site
 		found := false
 		_ = s.Store.View(func(st *store.State) error {
-			if v := store.FindSite(st, domain); v != nil {
+			if v := store.FindSite(st, item.Domain); v != nil {
 				site, found = *v, true
 			}
 			return nil
 		})
 		if !found {
-			errs = append(errs, domain+"：站点不存在")
+			errs = append(errs, item.Domain+"：站点不存在")
 			continue
 		}
-		b, err := s.Backups.Create(r.Context(), site, req.IncludeFiles, req.IncludeDB, "manual")
-		s.auditWrite(cur.user.Username, "backup_create", domain, r, err)
+		if item.IncludeDB && (site.DBContainer == "" || site.DBName == "") {
+			errs = append(errs, item.Domain+"：未关联数据库")
+			continue
+		}
+		b, err := s.Backups.Create(r.Context(), site, item.IncludeFiles, item.IncludeDB, "manual")
+		s.auditWrite(cur.user.Username, "backup_create", item.Domain, r, err)
 		if err != nil {
-			errs = append(errs, domain+"："+err.Error())
+			errs = append(errs, item.Domain+"："+err.Error())
 			continue
 		}
 		created = append(created, b)
@@ -82,6 +90,28 @@ type backupDeleteReq struct {
 	ID string `json:"id"`
 }
 
+func (s *Server) handleBackupSettings(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Time string `json:"time"`
+	}
+	if err := decodeJSON(w, r, &req); err != nil {
+		failErr(w, http.StatusBadRequest, err)
+		return
+	}
+	t, err := time.Parse("15:04", strings.TrimSpace(req.Time))
+	if err != nil {
+		fail(w, http.StatusBadRequest, CodeBadRequest, "备份时间格式不正确，例如 03:45")
+		return
+	}
+	s.Cfg.BackupTime = t.Format("15:04")
+	if err := s.Cfg.Save(s.CfgPath); err != nil {
+		fail(w, http.StatusInternalServerError, CodeInternal, "保存备份时间失败："+err.Error())
+		return
+	}
+	cur := s.current(r)
+	s.auditWrite(cur.user.Username, "backup_schedule", s.Cfg.BackupTime, r, nil)
+	okMsg(w, "备份时间已更新", map[string]any{"time": s.Cfg.BackupTime})
+}
 func (s *Server) handleBackupDelete(w http.ResponseWriter, r *http.Request) {
 	var req backupDeleteReq
 	if err := decodeJSON(w, r, &req); err != nil {
@@ -208,7 +238,11 @@ func (s *Server) backupJanitor(ctx context.Context) {
 
 func (s *Server) runDailyBackups(ctx context.Context) {
 	now := time.Now()
-	if now.Hour() < 3 || (now.Hour() == 3 && now.Minute() < 45) {
+	parsed, err := time.Parse("15:04", strings.TrimSpace(s.Cfg.BackupTime))
+	if err != nil {
+		parsed, _ = time.Parse("15:04", "03:45")
+	}
+	if now.Hour() < parsed.Hour() || (now.Hour() == parsed.Hour() && now.Minute() < parsed.Minute()) {
 		return
 	}
 	today := now.Format("2006-01-02")

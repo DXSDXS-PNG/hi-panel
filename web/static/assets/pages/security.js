@@ -40,7 +40,15 @@ export async function render(root, ctx) {
         <div class="card-body"><dl class="kv" id="sec-access"></dl></div>
       </div>
       <div class="card">
-        <div class="card-head"><div><h3>站点备份</h3></div><button class="btn btn-primary btn-sm" id="backup-create">${icon('download', 14)} 立即备份</button></div>
+        <div class="card-head">
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+            <h3>站点备份</h3>
+            <span class="tiny muted">每天</span>
+            <input class="input" type="time" id="backup-time" style="width:120px;height:30px" />
+            <button class="btn btn-ghost btn-sm" id="backup-time-save">保存时间</button>
+          </div>
+          <button class="btn btn-primary btn-sm" id="backup-create">${icon('download', 14)} 立即备份</button>
+        </div>
         <div id="backup-table"></div>
       </div>
       <div class="card">
@@ -61,6 +69,15 @@ export async function render(root, ctx) {
   document.getElementById('sec-refresh').addEventListener('click', () => load(true));
   document.getElementById('sec-settings').addEventListener('click', () => ctx.navigate('settings'));
   document.getElementById('backup-create').addEventListener('click', openBackupModal);
+  document.getElementById('backup-time-save').addEventListener('click', async () => {
+    try {
+      const res = await api.saveBackupTime(document.getElementById('backup-time').value);
+      document.getElementById('backup-time').value = res.time;
+      toast(`每天 ${res.time} 自动备份`);
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  });
   document.getElementById('sec-pause').addEventListener('click', async () => {
     const paused = fimStatus.paused_until && new Date(fimStatus.paused_until).getTime() > Date.now();
     try {
@@ -94,6 +111,7 @@ export async function render(root, ctx) {
       ]);
       sitesData = siteRes.sites || [];
       backupsData = backupRes.backups || [];
+      document.getElementById('backup-time').value = backupRes.time || '03:45';
       renderAccess(security);
       renderBackups();
       renderFIM(secNews.status || {});
@@ -172,14 +190,17 @@ export async function render(root, ctx) {
       return;
     }
     const body = document.createElement('div');
-    const dbSites = sitesData.filter((s) => s.db_container && s.db_name);
-    body.innerHTML = `
-      <div class="grid" style="gap:10px">
-        ${sitesData.map((s) => `<label class="checkbox"><input type="checkbox" data-backup-site="${esc(s.domain)}" checked /> ${esc(s.domain)}</label>`).join('')}
-        <label class="checkbox"><input type="checkbox" id="backup-files" checked /> 包含网站文件</label>
-        <label class="checkbox"><input type="checkbox" id="backup-db" ${dbSites.length ? '' : 'disabled'} /> 包含关联数据库${dbSites.length ? '' : '（未配置）'}</label>
-        <div class="tiny muted">每个站点最多保留最近两份。</div>
-      </div>`;
+    body.innerHTML = `<div class="grid" style="gap:8px">
+      ${sitesData.map((s) => {
+        const hasDB = !!(s.db_container && s.db_name);
+        return `<div class="backup-row">
+          <label class="checkbox"><input type="checkbox" data-backup-site="${esc(s.domain)}" checked /> ${esc(s.domain)}</label>
+          <label class="checkbox"><input type="checkbox" data-backup-files="${esc(s.domain)}" checked /> 文件</label>
+          <label class="checkbox"><input type="checkbox" data-backup-db="${esc(s.domain)}" ${hasDB ? 'checked' : 'disabled'} /> 数据库</label>
+        </div>`;
+      }).join('')}
+      <div class="tiny muted">每个站点最多保留最近两份备份。</div>
+    </div>`;
     const m = modal({
       title: '创建站点备份',
       body,
@@ -188,17 +209,22 @@ export async function render(root, ctx) {
         {
           label: '开始备份', variant: 'btn-primary',
           onClick: async () => {
-            const sites = [...body.querySelectorAll('[data-backup-site]:checked')].map((x) => x.dataset.backupSite);
+            const sites = [...body.querySelectorAll('[data-backup-site]:checked')].map((x) => {
+              const domain = x.dataset.backupSite;
+              const files = [...body.querySelectorAll('[data-backup-files]')].find((el) => el.dataset.backupFiles === domain);
+              const db = [...body.querySelectorAll('[data-backup-db]')].find((el) => el.dataset.backupDb === domain);
+              return {
+                domain,
+                include_files: files?.checked ?? false,
+                include_db: db?.checked ?? false,
+              };
+            });
             if (!sites.length) {
               toast('请选择站点', 'warn');
               return false;
             }
             try {
-              await api.createBackup({
-                sites,
-                include_files: body.querySelector('#backup-files').checked,
-                include_db: body.querySelector('#backup-db').checked,
-              });
+              await api.createBackup({ sites });
               toast('备份完成');
               m.close();
               await load();
