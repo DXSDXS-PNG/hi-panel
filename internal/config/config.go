@@ -52,6 +52,15 @@ type Platform struct {
 	Token string `json:"token"`
 }
 
+// AI 是 AI 助手接入配置；当前预留 DeepSeek（OpenAI 兼容接口）。
+type AI struct {
+	Enabled  bool   `json:"enabled"`
+	Provider string `json:"provider"`
+	BaseURL  string `json:"base_url"`
+	Model    string `json:"model"`
+	APIKey   string `json:"api_key"`
+}
+
 // Config 是面板的全部可配置项。
 type Config struct {
 	PanelName      string         `json:"panel_name"`
@@ -70,6 +79,7 @@ type Config struct {
 	Nginx          Nginx          `json:"nginx"`
 	Acme           Acme           `json:"acme"`
 	Platform       Platform       `json:"platform"`
+	AI             AI             `json:"ai"`
 	Extra          map[string]any `json:"extra,omitempty"`
 }
 
@@ -98,6 +108,7 @@ func Default() Config {
 			},
 			Acme:     Acme{Enabled: false, CA: "letsencrypt", Home: "/root/.acme.sh"},
 			Platform: Platform{},
+			AI:       AI{Provider: "deepseek", BaseURL: "https://api.deepseek.com", Model: "deepseek-chat"},
 		}
 	}
 	return Config{
@@ -130,6 +141,7 @@ func Default() Config {
 			Webroot: "/www/wwwroot",
 		},
 		Platform: Platform{},
+		AI:       AI{Provider: "deepseek", BaseURL: "https://api.deepseek.com", Model: "deepseek-chat"},
 	}
 }
 
@@ -212,6 +224,15 @@ func (c *Config) normalize() {
 	}
 	if len(c.TrustedProxies) == 0 {
 		c.TrustedProxies = def.TrustedProxies
+	}
+	if strings.TrimSpace(c.AI.Provider) == "" {
+		c.AI.Provider = "deepseek"
+	}
+	if strings.TrimSpace(c.AI.BaseURL) == "" {
+		c.AI.BaseURL = "https://api.deepseek.com"
+	}
+	if strings.TrimSpace(c.AI.Model) == "" {
+		c.AI.Model = "deepseek-chat"
 	}
 	switch c.TLS.Mode {
 	case "", "selfsigned", "file", "off":

@@ -150,6 +150,7 @@ export const api = {
   saveSettings: (data) => request('/api/settings', { method: 'POST', body: data }),
   security: () => request('/api/security'),
   saveSecurity: (data) => request('/api/security', { method: 'POST', body: data }),
+  testAI: () => request('/api/ai/test', { method: 'POST', body: {} }),
 
   apps: () => request('/api/apps'),
   activeTasks: () => request('/api/apps/active'),

@@ -86,6 +86,26 @@ export async function render(root, ctx) {
       </div>
 
       <div class="card">
+        <div class="card-head"><div><h3>AI 助手</h3></div><div id="ai-badge"></div></div>
+        <div class="card-body">
+          <div class="form-grid">
+            <label class="field"><span class="label">接口地址</span>
+              <input class="input mono" id="set-ai-base" placeholder="https://api.deepseek.com" /></label>
+            <label class="field"><span class="label">模型</span>
+              <input class="input mono" id="set-ai-model" placeholder="deepseek-chat" /></label>
+            <label class="field span-2"><span class="label">DeepSeek API Key</span>
+              <input class="input mono" type="password" id="set-ai-key" placeholder="sk-..." autocomplete="off" /></label>
+            <label class="checkbox span-2"><input type="checkbox" id="set-ai-enabled" /> 启用 AI 助手</label>
+            <div class="field span-2" style="display:flex;gap:8px;flex-wrap:wrap">
+              <button class="btn btn-primary" id="ai-save">${icon('save', 15)} 保存 AI 设置</button>
+              <button class="btn btn-ghost" id="ai-test">测试连接</button>
+              <button class="btn btn-ghost" id="ai-clear">清除 Key</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
         <div class="card-head">
           <div><h3>平台绑定（可选）</h3></div>
           <div class="card-actions" id="platform-badge"></div>
@@ -279,6 +299,71 @@ export async function render(root, ctx) {
   document.getElementById('set-token').value = data.platform_token_masked || '';
   document.getElementById('platform-badge').innerHTML = data.platform_bound
     ? badge('已激活', 'green', true) : badge('未绑定', 'gray');
+
+  const aiKey = document.getElementById('set-ai-key');
+  document.getElementById('set-ai-base').value = data.ai_base_url || 'https://api.deepseek.com';
+  document.getElementById('set-ai-model').value = data.ai_model || 'deepseek-chat';
+  document.getElementById('set-ai-enabled').checked = !!data.ai_enabled;
+  let aiHasKey = !!data.ai_has_key;
+  aiKey.value = aiHasKey ? (data.ai_api_key_masked || '') : '';
+  aiKey.placeholder = aiHasKey ? '已配置，留空不修改' : 'sk-...';
+  const renderAIBadge = () => {
+    const enabled = document.getElementById('set-ai-enabled').checked;
+    document.getElementById('ai-badge').innerHTML = aiHasKey
+      ? badge(enabled ? '已启用' : '已配置 · 未启用', enabled ? 'green' : 'gray', enabled)
+      : badge('未配置', 'gray');
+  };
+  renderAIBadge();
+
+  const saveAI = async (clear = false) => {
+    const payload = {
+      ai_enabled: document.getElementById('set-ai-enabled').checked,
+      ai_base_url: document.getElementById('set-ai-base').value.trim(),
+      ai_model: document.getElementById('set-ai-model').value.trim(),
+    };
+    if (clear) payload.ai_clear_key = true;
+    else payload.ai_api_key = aiKey.value.trim();
+    await api.saveSettings(payload);
+    if (clear) {
+      aiHasKey = false;
+      aiKey.value = '';
+    } else if (aiKey.value.trim() && !aiKey.value.includes('***')) {
+      aiHasKey = true;
+    }
+    aiKey.placeholder = aiHasKey ? '已配置，留空不修改' : 'sk-...';
+    renderAIBadge();
+  };
+  document.getElementById('ai-save').addEventListener('click', async () => {
+    try {
+      await saveAI();
+      toast('AI 设置已保存');
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  });
+  document.getElementById('ai-test').addEventListener('click', async () => {
+    try {
+      await saveAI();
+      const res = await api.testAI();
+      toast(`AI 接口连接成功${res.model ? ` · ${res.model}` : ''}`);
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  });
+  document.getElementById('ai-clear').addEventListener('click', async () => {
+    const ok = await confirmDialog({
+      title: '清除 DeepSeek Key',
+      message: '清除后 AI 助手将无法调用接口。',
+      confirmText: '清除',
+    });
+    if (!ok) return;
+    try {
+      await saveAI(true);
+      toast('已清除 AI Key');
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  });
 
   const loadSessions = async () => {
     const box = document.getElementById('sessions-list');

@@ -156,6 +156,7 @@ func (s *Server) routes() *http.ServeMux {
 	mux.Handle("GET /api/system/info", s.authed(s.handleSystemInfo))
 	mux.Handle("GET /api/security", s.authed(s.handleSecurityGet))
 	mux.Handle("POST /api/security", s.authed(s.handleSecuritySet))
+	mux.Handle("POST /api/ai/test", s.authed(s.handleAITest))
 
 	mux.Handle("GET /api/files", s.authed(s.handleFileList))
 	mux.Handle("GET /api/files/stat", s.authed(s.handleFileStat))

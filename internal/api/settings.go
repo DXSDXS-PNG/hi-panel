@@ -31,6 +31,12 @@ type settingsView struct {
 	SessionHour int    `json:"session_hours"`
 	InstalledAt string `json:"installed_at"`
 	ServerTime  string `json:"server_time"`
+	AIEnabled   bool   `json:"ai_enabled"`
+	AIProvider  string `json:"ai_provider"`
+	AIBaseURL   string `json:"ai_base_url"`
+	AIModel     string `json:"ai_model"`
+	AIKeyMasked string `json:"ai_api_key_masked"`
+	AIHasKey    bool   `json:"ai_has_key"`
 }
 
 func (s *Server) handleSettingsGet(w http.ResponseWriter, r *http.Request) {
@@ -52,6 +58,8 @@ func (s *Server) handleSettingsGet(w http.ResponseWriter, r *http.Request) {
 		PlatformURL: s.Cfg.Platform.URL, PlatformTok: util.Mask(s.Cfg.Platform.Token),
 		PlatformOn: bound, NginxOn: s.Cfg.Nginx.Enabled, SessionHour: s.Cfg.SessionHours,
 		InstalledAt: installed, ServerTime: time.Now().Format(time.RFC3339),
+		AIEnabled: s.Cfg.AI.Enabled, AIProvider: s.Cfg.AI.Provider, AIBaseURL: s.Cfg.AI.BaseURL,
+		AIModel: s.Cfg.AI.Model, AIKeyMasked: util.Mask(s.Cfg.AI.APIKey), AIHasKey: s.Cfg.AI.APIKey != "",
 	}
 	ok(w, v)
 }
@@ -62,6 +70,11 @@ type settingsReq struct {
 	AcmeCA        *string `json:"acme_ca"`
 	PlatformURL   *string `json:"platform_url"`
 	PlatformToken *string `json:"platform_token"`
+	AIEnabled     *bool   `json:"ai_enabled"`
+	AIBaseURL     *string `json:"ai_base_url"`
+	AIModel       *string `json:"ai_model"`
+	AIKey         *string `json:"ai_api_key"`
+	AIClearKey    bool    `json:"ai_clear_key"`
 }
 
 func (s *Server) handleSettingsSave(w http.ResponseWriter, r *http.Request) {
@@ -118,6 +131,37 @@ func (s *Server) handleSettingsSave(w http.ResponseWriter, r *http.Request) {
 			platformChanged = true
 		}
 		s.Cfg.Platform.Token = token
+	}
+	s.Cfg.AI.Provider = "deepseek"
+	if req.AIEnabled != nil {
+		s.Cfg.AI.Enabled = *req.AIEnabled
+	}
+	if req.AIBaseURL != nil {
+		base := strings.TrimSpace(*req.AIBaseURL)
+		if base == "" {
+			base = "https://api.deepseek.com"
+		}
+		if !strings.HasPrefix(base, "http://") && !strings.HasPrefix(base, "https://") {
+			fail(w, http.StatusBadRequest, CodeBadRequest, "AI 接口地址需要以 http:// 或 https:// 开头")
+			return
+		}
+		s.Cfg.AI.BaseURL = strings.TrimRight(base, "/")
+	}
+	if req.AIModel != nil {
+		model := strings.TrimSpace(*req.AIModel)
+		if model == "" || len(model) > 100 {
+			fail(w, http.StatusBadRequest, CodeBadRequest, "AI 模型名称不能为空")
+			return
+		}
+		s.Cfg.AI.Model = model
+	}
+	if req.AIClearKey {
+		s.Cfg.AI.APIKey = ""
+	} else if req.AIKey != nil {
+		key := strings.TrimSpace(*req.AIKey)
+		if key != "" && !strings.Contains(key, "***") {
+			s.Cfg.AI.APIKey = key
+		}
 	}
 	if err := s.Cfg.Save(s.CfgPath); err != nil {
 		fail(w, http.StatusInternalServerError, CodeInternal, "保存配置失败："+err.Error())
