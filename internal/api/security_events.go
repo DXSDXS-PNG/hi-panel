@@ -49,3 +49,59 @@ func (s *Server) handleSecurityRescan(w http.ResponseWriter, r *http.Request) {
 	}
 	okMsg(w, "文件完整性扫描完成", map[string]any{"status": status})
 }
+
+type fimPathReq struct {
+	Path string `json:"path"`
+}
+
+func (s *Server) handleSecurityWhitelist(w http.ResponseWriter, r *http.Request) {
+	var req fimPathReq
+	if err := decodeJSON(w, r, &req); err != nil {
+		failErr(w, http.StatusBadRequest, err)
+		return
+	}
+	err := s.Sec.AddWhitelist(req.Path)
+	cur := s.current(r)
+	s.auditWrite(cur.user.Username, "security_fim_whitelist", req.Path, r, err)
+	if err != nil {
+		fail(w, http.StatusBadRequest, CodeBadRequest, err.Error())
+		return
+	}
+	okMsg(w, "已加入 FIM 白名单", map[string]any{"whitelist": s.Sec.Whitelist()})
+}
+
+func (s *Server) handleSecurityQuarantine(w http.ResponseWriter, r *http.Request) {
+	var req fimPathReq
+	if err := decodeJSON(w, r, &req); err != nil {
+		failErr(w, http.StatusBadRequest, err)
+		return
+	}
+	dest, err := s.Sec.Quarantine(req.Path)
+	cur := s.current(r)
+	s.auditWrite(cur.user.Username, "security_fim_quarantine", req.Path, r, err)
+	if err != nil {
+		fail(w, http.StatusBadRequest, CodeBadRequest, err.Error())
+		return
+	}
+	okMsg(w, "文件已隔离", map[string]any{"dest": dest})
+}
+
+func (s *Server) handleSecurityPause(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Minutes int  `json:"minutes"`
+		Resume  bool `json:"resume"`
+	}
+	if err := decodeJSON(w, r, &req); err != nil {
+		failErr(w, http.StatusBadRequest, err)
+		return
+	}
+	cur := s.current(r)
+	var status secevents.Status
+	if req.Resume {
+		status = s.Sec.Resume()
+	} else {
+		status = s.Sec.Pause(req.Minutes)
+	}
+	s.auditWrite(cur.user.Username, "security_fim_pause", map[bool]string{true: "resume", false: "pause"}[req.Resume], r, nil)
+	okMsg(w, "文件监控状态已更新", map[string]any{"status": status})
+}

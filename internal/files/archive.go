@@ -106,6 +106,7 @@ func (m *Manager) Compress(sources []string, dest string) (int64, error) {
 	if err != nil {
 		return 0, err
 	}
+	m.notify(dst)
 	return st.Size(), nil
 }
 
@@ -213,7 +214,11 @@ func (m *Manager) Extract(archivePath, dest string) (int, error) {
 	format := detectArchive(src)
 	switch format {
 	case "zip":
-		return extractZip(src, dst)
+		n, err := extractZip(src, dst)
+		if err == nil {
+			m.notify(dst)
+		}
+		return n, err
 	case "tar.gz", "tgz":
 		f, err := os.Open(src)
 		if err != nil {
@@ -225,14 +230,22 @@ func (m *Manager) Extract(archivePath, dest string) (int, error) {
 			return 0, errors.New("压缩包损坏或不是 gzip 格式")
 		}
 		defer gz.Close()
-		return extractTar(gz, dst)
+		n, err := extractTar(gz, dst)
+		if err == nil {
+			m.notify(dst)
+		}
+		return n, err
 	case "tar":
 		f, err := os.Open(src)
 		if err != nil {
 			return 0, err
 		}
 		defer f.Close()
-		return extractTar(f, dst)
+		n, err := extractTar(f, dst)
+		if err == nil {
+			m.notify(dst)
+		}
+		return n, err
 	default:
 		return 0, errors.New("只支持解压 .zip / .tar.gz / .tgz / .tar")
 	}

@@ -302,6 +302,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 			Time: time.Now(), User: req.Username, Action: "login", Target: ip,
 			IP: ip, OK: false, Msg: "账号或密码不正确",
 		})
+		s.Sec.RecordFailedLogin(req.Username, ip, locked)
 		if locked {
 			fail(w, http.StatusTooManyRequests, CodeTooMany, "密码连续错误 5 次，已锁定 10 分钟")
 			return
@@ -335,6 +336,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 					Time: time.Now(), User: req.Username, Action: "login_2fa", Target: ip,
 					IP: ip, OK: false, Msg: "两步验证码不正确",
 				})
+				s.Sec.RecordFailedLogin(req.Username, ip, locked)
 				if locked {
 					fail(w, http.StatusTooManyRequests, CodeTooMany, "验证失败次数过多，已锁定 10 分钟")
 					return

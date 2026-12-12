@@ -40,6 +40,8 @@ type Status struct {
 	Files       int       `json:"files"`
 	Changes     int       `json:"changes"`
 	HasBaseline bool      `json:"has_baseline"`
+	Whitelist   int       `json:"whitelist"`
+	PausedUntil time.Time `json:"paused_until,omitempty"`
 }
 
 type fileInfo struct {
@@ -48,14 +50,18 @@ type fileInfo struct {
 }
 
 type Manager struct {
-	mu           sync.Mutex
-	eventMu      sync.Mutex
-	dir          string
-	eventsFile   string
-	baselineFile string
-	roots        func() []Root
-	baseline     map[string]fileInfo
-	status       Status
+	mu            sync.Mutex
+	eventMu       sync.Mutex
+	dir           string
+	eventsFile    string
+	baselineFile  string
+	whitelistFile string
+	roots         func() []Root
+	baseline      map[string]fileInfo
+	whitelist     []string
+	panelMarks    map[string]time.Time
+	pausedUntil   time.Time
+	status        Status
 }
 
 func New(dataDir string) *Manager {
@@ -63,11 +69,14 @@ func New(dataDir string) *Manager {
 	_ = os.MkdirAll(dir, 0o700)
 	m := &Manager{
 		dir: dir, eventsFile: filepath.Join(dir, "events.jsonl"),
-		baselineFile: filepath.Join(dir, "fim-baseline.json"),
-		baseline:     map[string]fileInfo{},
-		status:       Status{Enabled: true},
+		baselineFile:  filepath.Join(dir, "fim-baseline.json"),
+		whitelistFile: filepath.Join(dir, "fim-whitelist.json"),
+		baseline:      map[string]fileInfo{},
+		panelMarks:    map[string]time.Time{},
+		status:        Status{Enabled: true},
 	}
 	m.loadBaseline()
+	m.loadWhitelist()
 	return m
 }
 
@@ -94,6 +103,132 @@ func (m *Manager) saveBaseline(b map[string]fileInfo) {
 	}
 }
 
+func (m *Manager) loadWhitelist() {
+	data, err := os.ReadFile(m.whitelistFile)
+	if err != nil || len(data) == 0 {
+		return
+	}
+	var list []string
+	if json.Unmarshal(data, &list) == nil {
+		m.whitelist = list
+	}
+}
+
+func (m *Manager) saveWhitelistLocked() {
+	data, _ := json.MarshalIndent(m.whitelist, "", "  ")
+	tmp := m.whitelistFile + ".tmp"
+	if os.WriteFile(tmp, data, 0o600) == nil {
+		_ = os.Rename(tmp, m.whitelistFile)
+	}
+}
+
+func (m *Manager) Whitelist() []string {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return append([]string(nil), m.whitelist...)
+}
+
+func (m *Manager) AddWhitelist(path string) error {
+	path = filepath.Clean(strings.TrimSpace(path))
+	if path == "" || path == "." || path == string(os.PathSeparator) {
+		return errors.New("白名单路径不正确")
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, p := range m.whitelist {
+		if p == path {
+			return nil
+		}
+	}
+	m.whitelist = append(m.whitelist, path)
+	m.status.Whitelist = len(m.whitelist)
+	m.saveWhitelistLocked()
+	return nil
+}
+
+// MarkPanel 记录面板自己刚修改过的路径，FIM 扫描时不再对外告警。
+func (m *Manager) MarkPanel(paths ...string) {
+	now := time.Now()
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, p := range paths {
+		p = filepath.Clean(strings.TrimSpace(p))
+		if p != "" {
+			m.panelMarks[p] = now
+		}
+	}
+}
+
+func (m *Manager) markedByPanel(path string) bool {
+	for mark, at := range m.panelMarks {
+		if time.Since(at) > 10*time.Minute {
+			delete(m.panelMarks, mark)
+			continue
+		}
+		if path == mark || strings.HasPrefix(path, strings.TrimRight(mark, string(os.PathSeparator))+string(os.PathSeparator)) {
+			return true
+		}
+	}
+	return false
+}
+
+func (m *Manager) whitelisted(path string) bool {
+	for _, p := range m.whitelist {
+		if path == p || strings.HasPrefix(path, strings.TrimRight(p, string(os.PathSeparator))+string(os.PathSeparator)) {
+			return true
+		}
+	}
+	return false
+}
+
+// Quarantine 把疑似文件移动到安全目录，返回隔离后的路径。
+func (m *Manager) Quarantine(path string) (string, error) {
+	path = filepath.Clean(strings.TrimSpace(path))
+	if path == "" {
+		return "", errors.New("路径不正确")
+	}
+	st, err := os.Stat(path)
+	if err != nil || !st.Mode().IsRegular() {
+		return "", errors.New("只能隔离普通文件")
+	}
+	if !m.pathInRoots(path) {
+		return "", errors.New("只能隔离网站目录内的文件")
+	}
+	destDir := filepath.Join(m.dir, "quarantine", time.Now().Format("20060102-150405"))
+	if err := os.MkdirAll(destDir, 0o700); err != nil {
+		return "", err
+	}
+	dest := filepath.Join(destDir, filepath.Base(path))
+	if _, err := os.Stat(dest); err == nil {
+		dest = dest + "-" + fmt.Sprintf("%d", time.Now().UnixNano())
+	}
+	if err := os.Rename(path, dest); err != nil {
+		return "", err
+	}
+	m.MarkPanel(path)
+	m.Record(Event{
+		Time: time.Now(), Kind: "file", Severity: "critical", Title: "文件已隔离",
+		Detail: path + " → " + dest, Path: path,
+	})
+	return dest, nil
+}
+
+func (m *Manager) pathInRoots(path string) bool {
+	m.mu.Lock()
+	roots := m.roots
+	m.mu.Unlock()
+	if roots == nil {
+		return false
+	}
+	for _, r := range roots() {
+		p := filepath.Clean(r.Path)
+		if path == p || strings.HasPrefix(path, p+string(os.PathSeparator)) {
+			return true
+		}
+	}
+	return false
+}
+
 func (m *Manager) Record(e Event) {
 	if e.Time.IsZero() {
 		e.Time = time.Now()
@@ -113,6 +248,22 @@ func (m *Manager) Record(e Event) {
 	}
 	_, _ = f.Write(append(data, '\n'))
 	_ = f.Close()
+}
+
+// RecordFailedLogin 记录失败的密码/验证码尝试；锁定后升级为严重事件。
+func (m *Manager) RecordFailedLogin(user, ip string, locked bool) {
+	title := "登录失败"
+	sev := "info"
+	detail := "账号或密码不正确"
+	if locked {
+		title = "登录失败次数过多"
+		sev = "critical"
+		detail = "连续失败已触发 10 分钟锁定"
+	}
+	m.Record(Event{
+		Time: time.Now(), Kind: "login", Severity: sev, Title: title,
+		Detail: detail, User: user, IP: ip,
+	})
 }
 
 func (m *Manager) RecordLogin(user, ip, ua, previousIP string) {
@@ -171,7 +322,33 @@ func (m *Manager) Status() Status {
 	defer m.mu.Unlock()
 	s := m.status
 	s.HasBaseline = len(m.baseline) > 0
+	s.Whitelist = len(m.whitelist)
+	s.PausedUntil = m.pausedUntil
 	return s
+}
+
+func (m *Manager) Pause(minutes int) Status {
+	if minutes < 5 {
+		minutes = 5
+	}
+	if minutes > 1440 {
+		minutes = 1440
+	}
+	m.mu.Lock()
+	m.pausedUntil = time.Now().Add(time.Duration(minutes) * time.Minute)
+	m.status.PausedUntil = m.pausedUntil
+	m.mu.Unlock()
+	m.Record(Event{Time: time.Now(), Kind: "system", Severity: "info", Title: "文件监控已暂停", Detail: fmt.Sprintf("%d 分钟后恢复", minutes)})
+	return m.Status()
+}
+
+func (m *Manager) Resume() Status {
+	m.mu.Lock()
+	m.pausedUntil = time.Time{}
+	m.status.PausedUntil = time.Time{}
+	m.mu.Unlock()
+	m.Record(Event{Time: time.Now(), Kind: "system", Severity: "info", Title: "文件监控已恢复"})
+	return m.Status()
 }
 
 func (m *Manager) Start(ctx context.Context, roots func() []Root) {
@@ -185,7 +362,7 @@ func (m *Manager) Start(ctx context.Context, roots func() []Root) {
 		case <-time.After(10 * time.Second):
 		}
 		_, _ = m.Scan(context.Background())
-		t := time.NewTicker(5 * time.Minute)
+		t := time.NewTicker(60 * time.Second)
 		defer t.Stop()
 		for {
 			select {
@@ -227,7 +404,7 @@ func (m *Manager) Scan(ctx context.Context) (Status, error) {
 			}
 			if d.IsDir() {
 				name := d.Name()
-				if name == ".git" || name == "node_modules" || name == "vendor" || name == "cache" || name == "tmp" || name == "logs" {
+				if name == ".git" || name == "node_modules" || name == "vendor" || name == "cache" || name == "logs" {
 					if path != rootPath {
 						return filepath.SkipDir
 					}
@@ -254,17 +431,22 @@ func (m *Manager) Scan(ctx context.Context) (Status, error) {
 		})
 	}
 	first := !m.status.HasBaseline && len(m.baseline) == 0
-	if !first {
+	if !first && !time.Now().Before(m.pausedUntil) {
 		changes := 0
 		for path, cur := range current {
 			old, ok := m.baseline[path]
+			if ok && old.Hash == cur.Hash {
+				continue
+			}
+			if m.whitelisted(path) || m.markedByPanel(path) {
+				continue
+			}
 			if !ok {
 				m.fileEvent(path, "新增文件", cur.Size, rootFor(roots, path))
-				changes++
-			} else if old.Hash != cur.Hash {
+			} else {
 				m.fileEvent(path, "文件被修改", cur.Size, rootFor(roots, path))
-				changes++
 			}
+			changes++
 			if changes >= 30 {
 				break
 			}
@@ -272,6 +454,9 @@ func (m *Manager) Scan(ctx context.Context) (Status, error) {
 		if changes < 30 {
 			for path := range m.baseline {
 				if _, ok := current[path]; !ok {
+					if m.whitelisted(path) || m.markedByPanel(path) {
+						continue
+					}
 					m.fileEvent(path, "文件被删除", 0, rootFor(roots, path))
 					changes++
 					if changes >= 30 {
@@ -285,6 +470,7 @@ func (m *Manager) Scan(ctx context.Context) (Status, error) {
 	m.baseline = current
 	m.status.Files = fileCount
 	m.status.HasBaseline = true
+	m.status.Whitelist = len(m.whitelist)
 	m.status.LastScan = time.Now()
 	m.saveBaseline(current)
 	return m.status, nil

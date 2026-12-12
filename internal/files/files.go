@@ -48,7 +48,17 @@ type Manager struct {
 	dataDir   string
 	maxUpload int64
 	protected map[string]bool
+	onChange  func([]string)
 	mu        sync.Mutex
+}
+
+// SetOnChange 注册面板写文件后的回调，用于 FIM 标记授权变更。
+func (m *Manager) SetOnChange(fn func([]string)) { m.onChange = fn }
+
+func (m *Manager) notify(paths ...string) {
+	if m.onChange != nil && len(paths) > 0 {
+		m.onChange(paths)
+	}
 }
 
 // New 创建管理器。maxUploadMB <= 0 时默认 2GB。
@@ -287,7 +297,11 @@ func (m *Manager) WriteText(p, content string) error {
 		}
 		perm = st.Mode().Perm()
 	}
-	return util.WriteFileAtomic(abs, []byte(content), perm)
+	if err := util.WriteFileAtomic(abs, []byte(content), perm); err != nil {
+		return err
+	}
+	m.notify(abs)
+	return nil
 }
 
 // Mkdir 创建目录（支持多级），已存在时返回明确提示。
@@ -302,6 +316,7 @@ func (m *Manager) Mkdir(p string) error {
 	if err := os.MkdirAll(abs, 0o755); err != nil {
 		return userFriendlyErr(err)
 	}
+	m.notify(abs)
 	return nil
 }
 
@@ -326,6 +341,7 @@ func (m *Manager) Rename(src, dst string, overwrite bool) error {
 	if err := os.Rename(a, b); err != nil {
 		return userFriendlyErr(err)
 	}
+	m.notify(a, b)
 	return nil
 }
 
@@ -362,7 +378,11 @@ func (m *Manager) Remove(p string) error {
 	if abs == "/" {
 		return errors.New("不允许删除根目录")
 	}
-	return userFriendlyErr(os.RemoveAll(abs))
+	if err := os.RemoveAll(abs); err != nil {
+		return userFriendlyErr(err)
+	}
+	m.notify(abs)
+	return nil
 }
 
 // Save 把上传流写入 dir/filename；超限返回错误并清理临时文件。
@@ -412,6 +432,7 @@ func (m *Manager) Save(dir, filename string, r io.Reader) (int64, error) {
 	if err := os.Rename(tmpName, dest); err != nil {
 		return 0, userFriendlyErr(err)
 	}
+	m.notify(dest)
 	return n, nil
 }
 
@@ -512,6 +533,7 @@ func (m *Manager) MoveToTrash(p string) error {
 		_ = os.RemoveAll(dir)
 		return userFriendlyErr(err)
 	}
+	m.notify(abs)
 	return nil
 }
 
@@ -562,6 +584,7 @@ func (m *Manager) RestoreTrash(id string) error {
 		return userFriendlyErr(err)
 	}
 	_ = os.RemoveAll(dir)
+	m.notify(meta.Original)
 	return nil
 }
 

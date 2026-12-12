@@ -153,6 +153,9 @@ export const api = {
   testAI: () => request('/api/ai/test', { method: 'POST', body: {} }),
   securityEvents: (limit = 100) => request(`/api/security/events?limit=${limit}`),
   securityRescan: () => request('/api/security/fim/rescan', { method: 'POST', body: {} }),
+  securityWhitelist: (path) => request('/api/security/fim/whitelist', { method: 'POST', body: { path } }),
+  securityQuarantine: (path) => request('/api/security/fim/quarantine', { method: 'POST', body: { path } }),
+  securityPause: (data) => request('/api/security/fim/pause', { method: 'POST', body: data }),
 
   apps: () => request('/api/apps'),
   activeTasks: () => request('/api/apps/active'),

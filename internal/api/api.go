@@ -80,6 +80,7 @@ func New(cfg *config.Config, cfgPath string, st *store.Store, auditor *store.Aud
 	s.Apps = appstore.New(cfg.DataDir)
 	s.Cron = cronjob.New("/etc/cron.d/hello-panel")
 	s.Sec = secevents.New(cfg.DataDir)
+	s.Files.SetOnChange(func(paths []string) { s.Sec.MarkPanel(paths...) })
 	s.mux = s.routes()
 	return s, nil
 }
@@ -163,6 +164,9 @@ func (s *Server) routes() *http.ServeMux {
 	mux.Handle("POST /api/ai/test", s.authed(s.handleAITest))
 	mux.Handle("GET /api/security/events", s.authed(s.handleSecurityEvents))
 	mux.Handle("POST /api/security/fim/rescan", s.authed(s.handleSecurityRescan))
+	mux.Handle("POST /api/security/fim/whitelist", s.authed(s.handleSecurityWhitelist))
+	mux.Handle("POST /api/security/fim/quarantine", s.authed(s.handleSecurityQuarantine))
+	mux.Handle("POST /api/security/fim/pause", s.authed(s.handleSecurityPause))
 
 	mux.Handle("GET /api/files", s.authed(s.handleFileList))
 	mux.Handle("GET /api/files/stat", s.authed(s.handleFileStat))

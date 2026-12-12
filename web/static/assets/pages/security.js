@@ -2,7 +2,7 @@
 
 import { api } from '../api.js';
 import {
-  esc, icon, toast, badge, emptyState, fmtDate,
+  esc, icon, toast, badge, emptyState, fmtDate, confirmDialog,
 } from '../ui.js';
 
 const ACTION_LABELS = {
@@ -30,7 +30,7 @@ export async function render(root, ctx) {
         <div class="card-body"><dl class="kv" id="sec-access"></dl></div>
       </div>
       <div class="card">
-        <div class="card-head"><div><h3>文件完整性</h3></div><button class="btn btn-ghost btn-sm" id="sec-rescan">${icon('refresh', 14)} 立即扫描</button></div>
+        <div class="card-head"><div><h3>文件完整性</h3></div><div class="actions"><button class="btn btn-ghost btn-sm" id="sec-pause">暂停 30 分钟</button><button class="btn btn-ghost btn-sm" id="sec-rescan">${icon('refresh', 14)} 立即扫描</button></div></div>
         <div class="card-body" id="sec-fim"></div>
       </div>
       <div class="card">
@@ -43,8 +43,20 @@ export async function render(root, ctx) {
       </div>
     </div>`;
 
+  let fimStatus = {};
   document.getElementById('sec-refresh').addEventListener('click', () => load(true));
   document.getElementById('sec-settings').addEventListener('click', () => ctx.navigate('settings'));
+  document.getElementById('sec-pause').addEventListener('click', async () => {
+    const paused = fimStatus.paused_until && new Date(fimStatus.paused_until).getTime() > Date.now();
+    try {
+      const res = await api.securityPause(paused ? { resume: true } : { minutes: 30 });
+      renderFIM(res.status || {});
+      toast(paused ? '文件监控已恢复' : '文件监控已暂停 30 分钟');
+      await load();
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  });
   document.getElementById('sec-rescan').addEventListener('click', async (e) => {
     const btn = e.currentTarget;
     btn.disabled = true;
@@ -85,12 +97,17 @@ export async function render(root, ctx) {
   }
 
   function renderFIM(status) {
+    fimStatus = status || {};
     const hasScan = status.last_scan && !String(status.last_scan).startsWith('0001-');
+    const paused = status.paused_until && new Date(status.paused_until).getTime() > Date.now();
+    const pauseBtn = document.getElementById('sec-pause');
+    if (pauseBtn) pauseBtn.textContent = paused ? '恢复监控' : '暂停 30 分钟';
     document.getElementById('sec-fim').innerHTML = `
       <dl class="kv">
-        <dt>扫描状态</dt><dd>${hasScan ? '已扫描' : '等待首次扫描'}</dd>
+        <dt>扫描状态</dt><dd>${paused ? `已暂停至 ${esc(fmtDate(status.paused_until))}` : (hasScan ? '已扫描' : '等待首次扫描')}</dd>
         <dt>基线文件</dt><dd>${status.files || 0} 个</dd>
         <dt>最近变更</dt><dd>${status.changes || 0} 个</dd>
+        <dt>白名单</dt><dd>${status.whitelist || 0} 项</dd>
         <dt>最近扫描</dt><dd>${hasScan ? esc(fmtDate(status.last_scan)) : '—'}</dd>
       </dl>`;
   }
@@ -107,14 +124,41 @@ export async function render(root, ctx) {
       <thead><tr><th>时间</th><th>级别</th><th>事件</th><th class="hide-sm">对象</th></tr></thead>
       <tbody>${items.slice(0, 60).map((ev) => {
         const [label, color] = sev[ev.severity] || sev.info;
+        const canAct = ev.kind === 'file' && ev.path && !String(ev.title || '').includes('删除');
         return `<tr>
           <td class="tiny mono">${esc(fmtDate(ev.time))}</td>
           <td>${badge(label, color)}</td>
           <td><div>${esc(ev.title)}</div><div class="tiny muted">${esc(ev.detail || '')}</div></td>
-          <td class="hide-sm tiny muted">${esc(kind[ev.kind] || ev.kind || '')}${ev.site ? ` · ${esc(ev.site)}` : ''}${ev.ip ? ` · <span class="mono">${esc(ev.ip)}</span>` : ''}</td>
+          <td class="hide-sm tiny muted">${esc(kind[ev.kind] || ev.kind || '')}${ev.site ? ` · ${esc(ev.site)}` : ''}${ev.ip ? ` · <span class="mono">${esc(ev.ip)}</span>` : ''}
+            ${canAct ? `<div class="actions" style="margin-top:6px"><button class="btn btn-ghost btn-sm" data-fim-whitelist="${esc(ev.path)}">加白</button><button class="btn btn-ghost btn-sm" data-fim-quarantine="${esc(ev.path)}">隔离</button></div>` : ''}
+          </td>
         </tr>`;
       }).join('')}</tbody>
     </table></div>`;
+    box.querySelectorAll('[data-fim-whitelist]').forEach((b) => b.addEventListener('click', async () => {
+      try {
+        await api.securityWhitelist(b.dataset.fimWhitelist);
+        toast('已加入白名单');
+        await load();
+      } catch (err) {
+        toast(err.message, 'error');
+      }
+    }));
+    box.querySelectorAll('[data-fim-quarantine]').forEach((b) => b.addEventListener('click', async () => {
+      const ok = await confirmDialog({
+        title: '隔离文件',
+        message: `确认把 ${b.dataset.fimQuarantine} 移动到隔离目录？`,
+        confirmText: '隔离',
+      });
+      if (!ok) return;
+      try {
+        await api.securityQuarantine(b.dataset.fimQuarantine);
+        toast('文件已隔离');
+        await load();
+      } catch (err) {
+        toast(err.message, 'error');
+      }
+    }));
   }
 
   function renderAudit(items) {
