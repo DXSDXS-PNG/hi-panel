@@ -291,6 +291,12 @@ export async function render(root, ctx) {
           <label class="field span-2" id="f-app-proxy-wrap" style="display:none"><span class="label">项目地址</span>
             <input class="input mono" id="f-app-proxy" placeholder="http://127.0.0.1:8080" value="${esc(site?.proxy_to || '')}" />
           </label>
+          <label class="field"><span class="label">关联数据库容器（可选）</span>
+            <input class="input mono" id="f-db-container" placeholder="hello-panel-db-mysql-80-3308" value="${esc(site?.db_container || '')}" />
+          </label>
+          <label class="field"><span class="label">数据库名（可选）</span>
+            <input class="input mono" id="f-db-name" placeholder="wordpress" value="${esc(site?.db_name || '')}" />
+          </label>
           <label class="field"><span class="label">备注（可选）</span>
             <input class="input" id="f-remark" placeholder="例如：公司官网" value="${esc(site?.remark || '')}" />
           </label>
@@ -476,6 +482,8 @@ export async function render(root, ctx) {
               proxy_to: APP_TYPES.includes(typeSel.value)
                 ? body.querySelector('#f-app-proxy').value.trim()
                 : body.querySelector('#f-proxy').value.trim(),
+              db_container: body.querySelector('#f-db-container').value.trim(),
+              db_name: body.querySelector('#f-db-name').value.trim(),
               php_version: body.querySelector('#f-php')?.value || '',
               template: templateSel.value,
               rewrite: typeSel.value === 'proxy' || APP_TYPES.includes(typeSel.value) ? '' : rewriteInput.value.trim(),

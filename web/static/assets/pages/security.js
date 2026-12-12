@@ -2,7 +2,7 @@
 
 import { api } from '../api.js';
 import {
-  esc, icon, toast, badge, emptyState, fmtDate, confirmDialog,
+  esc, icon, toast, badge, emptyState, fmtDate, fmtBytes, confirmDialog, modal,
 } from '../ui.js';
 
 const ACTION_LABELS = {
@@ -16,7 +16,17 @@ const ACTION_LABELS = {
   '2fa_recovery_regenerate': '重置恢复码',
   security_settings: '访问控制',
   session_revoke: '下线会话',
+  security_fim_rescan: '文件扫描',
+  security_fim_whitelist: 'FIM 白名单',
+  security_fim_quarantine: '隔离文件',
+  security_fim_pause: '文件监控',
 };
+
+let auditRows = [];
+let auditPage = 1;
+const AUDIT_PAGE_SIZE = 10;
+let sitesData = [];
+let backupsData = [];
 
 export async function render(root, ctx) {
   root.innerHTML = `
@@ -28,6 +38,10 @@ export async function render(root, ctx) {
       <div class="card">
         <div class="card-head"><div><h3>访问控制</h3></div><button class="btn btn-ghost btn-sm" id="sec-settings">${icon('settings', 14)} 设置</button></div>
         <div class="card-body"><dl class="kv" id="sec-access"></dl></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><div><h3>站点备份</h3></div><button class="btn btn-primary btn-sm" id="backup-create">${icon('download', 14)} 立即备份</button></div>
+        <div id="backup-table"></div>
       </div>
       <div class="card">
         <div class="card-head"><div><h3>文件完整性</h3></div><div class="actions"><button class="btn btn-ghost btn-sm" id="sec-pause">暂停 30 分钟</button><button class="btn btn-ghost btn-sm" id="sec-rescan">${icon('refresh', 14)} 立即扫描</button></div></div>
@@ -46,6 +60,7 @@ export async function render(root, ctx) {
   let fimStatus = {};
   document.getElementById('sec-refresh').addEventListener('click', () => load(true));
   document.getElementById('sec-settings').addEventListener('click', () => ctx.navigate('settings'));
+  document.getElementById('backup-create').addEventListener('click', openBackupModal);
   document.getElementById('sec-pause').addEventListener('click', async () => {
     const paused = fimStatus.paused_until && new Date(fimStatus.paused_until).getTime() > Date.now();
     try {
@@ -74,10 +89,13 @@ export async function render(root, ctx) {
 
   async function load(notify = false) {
     try {
-      const [security, audit, secNews] = await Promise.all([
-        api.security(), api.audit(120), api.securityEvents(100),
+      const [security, audit, secNews, siteRes, backupRes] = await Promise.all([
+        api.security(), api.audit(120), api.securityEvents(100), api.sites(), api.backups(),
       ]);
+      sitesData = siteRes.sites || [];
+      backupsData = backupRes.backups || [];
       renderAccess(security);
+      renderBackups();
       renderFIM(secNews.status || {});
       renderEvents(secNews.events || []);
       renderAudit(audit.items || []);
@@ -94,6 +112,104 @@ export async function render(root, ctx) {
       ['IP 白名单', ips.length ? ips.join('、') : '未限制'],
       ['安全入口', sec.security_path ? '已启用' : '未启用'],
     ].map(([k, v]) => `<dt>${esc(k)}</dt><dd class="mono">${esc(v)}</dd>`).join('');
+  }
+
+  function renderBackups() {
+    const box = document.getElementById('backup-table');
+    if (!backupsData.length) {
+      box.innerHTML = emptyState({ iconName: 'download', title: '还没有站点备份' });
+      return;
+    }
+    box.innerHTML = `<div class="table-wrap"><table class="table">
+      <thead><tr><th>站点</th><th>时间</th><th>大小</th><th>内容</th><th>操作</th></tr></thead>
+      <tbody>${backupsData.map((b) => `<tr>
+        <td><strong>${esc(b.domain)}</strong><div class="tiny muted">${esc(b.kind === 'manual' ? '手动' : b.kind === 'pre-restore' ? '恢复前快照' : '自动')}</div></td>
+        <td class="tiny mono">${esc(fmtDate(b.created_at))}</td>
+        <td class="tiny">${esc(fmtBytes(b.size || 0))}</td>
+        <td class="tiny muted">${b.include_files ? '文件' : ''}${b.include_files && b.include_db ? ' + ' : ''}${b.include_db ? '数据库' : ''}</td>
+        <td><div class="actions">
+          <button class="btn btn-ghost btn-sm" data-backup-restore="${esc(b.id)}">恢复</button>
+          <button class="btn-icon danger" data-backup-delete="${esc(b.id)}" title="删除">${icon('trash', 15)}</button>
+        </div></td>
+      </tr>`).join('')}</tbody>
+    </table></div>`;
+    box.querySelectorAll('[data-backup-restore]').forEach((btn) => btn.addEventListener('click', async () => {
+      const b = backupsData.find((x) => x.id === btn.dataset.backupRestore);
+      if (!b) return;
+      const ok = await confirmDialog({
+        title: '恢复站点备份',
+        message: `将覆盖 ${b.domain} 当前文件${b.include_db ? '和数据库' : ''}，恢复前会自动创建快照。`,
+        requireText: b.domain,
+        confirmText: '恢复',
+      });
+      if (!ok) return;
+      try {
+        await api.restoreBackup(b.id, b.domain);
+        toast('恢复完成');
+        await load();
+      } catch (err) {
+        toast(err.message, 'error');
+      }
+    }));
+    box.querySelectorAll('[data-backup-delete]').forEach((btn) => btn.addEventListener('click', async () => {
+      const b = backupsData.find((x) => x.id === btn.dataset.backupDelete);
+      if (!b) return;
+      const ok = await confirmDialog({ title: '删除备份', message: `确认删除 ${b.domain} 的这份备份？`, confirmText: '删除' });
+      if (!ok) return;
+      try {
+        await api.deleteBackup(b.id);
+        toast('备份已删除');
+        await load();
+      } catch (err) {
+        toast(err.message, 'error');
+      }
+    }));
+  }
+
+  function openBackupModal() {
+    if (!sitesData.length) {
+      toast('还没有站点', 'warn');
+      return;
+    }
+    const body = document.createElement('div');
+    const dbSites = sitesData.filter((s) => s.db_container && s.db_name);
+    body.innerHTML = `
+      <div class="grid" style="gap:10px">
+        ${sitesData.map((s) => `<label class="checkbox"><input type="checkbox" data-backup-site="${esc(s.domain)}" checked /> ${esc(s.domain)}</label>`).join('')}
+        <label class="checkbox"><input type="checkbox" id="backup-files" checked /> 包含网站文件</label>
+        <label class="checkbox"><input type="checkbox" id="backup-db" ${dbSites.length ? '' : 'disabled'} /> 包含关联数据库${dbSites.length ? '' : '（未配置）'}</label>
+        <div class="tiny muted">每个站点最多保留最近两份。</div>
+      </div>`;
+    const m = modal({
+      title: '创建站点备份',
+      body,
+      footer: [
+        { label: '取消', variant: 'btn-ghost' },
+        {
+          label: '开始备份', variant: 'btn-primary',
+          onClick: async () => {
+            const sites = [...body.querySelectorAll('[data-backup-site]:checked')].map((x) => x.dataset.backupSite);
+            if (!sites.length) {
+              toast('请选择站点', 'warn');
+              return false;
+            }
+            try {
+              await api.createBackup({
+                sites,
+                include_files: body.querySelector('#backup-files').checked,
+                include_db: body.querySelector('#backup-db').checked,
+              });
+              toast('备份完成');
+              m.close();
+              await load();
+            } catch (err) {
+              toast(err.message, 'error');
+            }
+            return false;
+          },
+        },
+      ],
+    });
   }
 
   function renderFIM(status) {
@@ -162,12 +278,21 @@ export async function render(root, ctx) {
   }
 
   function renderAudit(items) {
+    auditRows = items.filter((it) => ACTION_LABELS[it.action]);
+    auditPage = 1;
+    renderAuditPage();
+  }
+
+  function renderAuditPage() {
     const box = document.getElementById('sec-audit');
-    const rows = items.filter((it) => ACTION_LABELS[it.action]).slice(0, 30);
-    if (!rows.length) {
+    if (!auditRows.length) {
       box.innerHTML = emptyState({ iconName: 'shield', title: '暂无安全审计记录' });
       return;
     }
+    const totalPages = Math.max(1, Math.ceil(auditRows.length / AUDIT_PAGE_SIZE));
+    auditPage = Math.min(Math.max(1, auditPage), totalPages);
+    const start = (auditPage - 1) * AUDIT_PAGE_SIZE;
+    const rows = auditRows.slice(start, start + AUDIT_PAGE_SIZE);
     box.innerHTML = `<div class="table-wrap"><table class="table">
       <thead><tr><th>时间</th><th>操作</th><th class="hide-sm">账号 / IP</th><th>结果</th></tr></thead>
       <tbody>${rows.map((it) => `<tr>
@@ -176,7 +301,20 @@ export async function render(root, ctx) {
         <td class="hide-sm tiny muted">${esc(it.user || '—')} · <span class="mono">${esc(it.ip || '—')}</span></td>
         <td>${it.ok ? badge('成功', 'green') : badge('失败', 'red')}${it.msg ? `<div class="tiny muted">${esc(it.msg)}</div>` : ''}</td>
       </tr>`).join('')}</tbody>
-    </table></div>`;
+    </table></div>
+    <div class="pager">
+      <button class="btn btn-ghost btn-sm" data-audit-prev ${auditPage <= 1 ? 'disabled' : ''}>上一页</button>
+      <span>第 ${auditPage} / ${totalPages} 页 · 共 ${auditRows.length} 条</span>
+      <button class="btn btn-ghost btn-sm" data-audit-next ${auditPage >= totalPages ? 'disabled' : ''}>下一页</button>
+    </div>`;
+    box.querySelector('[data-audit-prev]')?.addEventListener('click', () => {
+      auditPage--;
+      renderAuditPage();
+    });
+    box.querySelector('[data-audit-next]')?.addEventListener('click', () => {
+      auditPage++;
+      renderAuditPage();
+    });
   }
 
   await load();

@@ -51,23 +51,25 @@ type Session struct {
 
 // Site 一个 Nginx 站点。
 type Site struct {
-	ID         string    `json:"id"`
-	Domain     string    `json:"domain"`
-	Domains    []string  `json:"domains,omitempty"` // 主域名 + 附加域名
-	RootPath   string    `json:"root_path"`
-	ConfPath   string    `json:"conf_path"`
-	Type       string    `json:"type"` // static | php | proxy
-	ProxyTo    string    `json:"proxy_to,omitempty"`
-	PHPVersion string    `json:"php_version,omitempty"`
-	PHPAddr    string    `json:"php_addr,omitempty"` // 例如 127.0.0.1:9001（Docker PHP-FPM）
-	Template   string    `json:"template,omitempty"` // wordpress | thinkphp | laravel | custom ...
-	Rewrite    string    `json:"rewrite,omitempty"`  // location / 内的伪静态规则（覆盖模板）
-	Custom     string    `json:"custom,omitempty"`   // 用户自定义 Nginx 指令
-	SSL        bool      `json:"ssl"`
-	Enabled    bool      `json:"enabled"`
-	Imported   bool      `json:"imported,omitempty"` // 从已有 Nginx 配置导入，只读，面板不改写原文件
-	Remark     string    `json:"remark,omitempty"`
-	CreatedAt  time.Time `json:"created_at"`
+	ID          string    `json:"id"`
+	Domain      string    `json:"domain"`
+	Domains     []string  `json:"domains,omitempty"` // 主域名 + 附加域名
+	RootPath    string    `json:"root_path"`
+	ConfPath    string    `json:"conf_path"`
+	Type        string    `json:"type"` // static | php | proxy
+	ProxyTo     string    `json:"proxy_to,omitempty"`
+	PHPVersion  string    `json:"php_version,omitempty"`
+	PHPAddr     string    `json:"php_addr,omitempty"` // 例如 127.0.0.1:9001（Docker PHP-FPM）
+	DBContainer string    `json:"db_container,omitempty"`
+	DBName      string    `json:"db_name,omitempty"`
+	Template    string    `json:"template,omitempty"` // wordpress | thinkphp | laravel | custom ...
+	Rewrite     string    `json:"rewrite,omitempty"`  // location / 内的伪静态规则（覆盖模板）
+	Custom      string    `json:"custom,omitempty"`   // 用户自定义 Nginx 指令
+	SSL         bool      `json:"ssl"`
+	Enabled     bool      `json:"enabled"`
+	Imported    bool      `json:"imported,omitempty"` // 从已有 Nginx 配置导入，只读，面板不改写原文件
+	Remark      string    `json:"remark,omitempty"`
+	CreatedAt   time.Time `json:"created_at"`
 }
 
 // Cert 一张已申请的证书及其续签状态。
@@ -107,6 +109,21 @@ type Settings struct {
 	DNSNames      []string  `json:"dns_names,omitempty"`
 }
 
+// Backup 是站点备份记录。
+type Backup struct {
+	ID           string    `json:"id"`
+	SiteID       string    `json:"site_id"`
+	Site         string    `json:"site"`
+	Domain       string    `json:"domain"`
+	Path         string    `json:"path"`
+	Kind         string    `json:"kind"` // daily | manual | pre-restore
+	Size         int64     `json:"size"`
+	SHA256       string    `json:"sha256,omitempty"`
+	IncludeFiles bool      `json:"include_files"`
+	IncludeDB    bool      `json:"include_db"`
+	CreatedAt    time.Time `json:"created_at"`
+}
+
 // State 是落盘的全部数据。
 type State struct {
 	Schema    int                  `json:"schema"`
@@ -115,6 +132,7 @@ type State struct {
 	Sites     []Site               `json:"sites"`
 	Certs     []Cert               `json:"certs"`
 	Tasks     []Task               `json:"tasks"`
+	Backups   []Backup             `json:"backups,omitempty"`
 	Settings  Settings             `json:"settings"`
 	SSLApply  map[string]time.Time `json:"ssl_apply,omitempty"` // 域名 -> 上次申请时间（CA 限流保护）
 	UpdatedAt time.Time            `json:"updated_at"`

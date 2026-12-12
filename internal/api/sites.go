@@ -20,6 +20,8 @@ type siteView struct {
 	ProxyTo      string   `json:"proxy_to,omitempty"`
 	PHPVersion   string   `json:"php_version,omitempty"`
 	PHPAddr      string   `json:"php_addr,omitempty"`
+	DBContainer  string   `json:"db_container,omitempty"`
+	DBName       string   `json:"db_name,omitempty"`
 	Template     string   `json:"template,omitempty"`
 	Rewrite      string   `json:"rewrite,omitempty"`
 	Custom       string   `json:"custom,omitempty"`
@@ -40,6 +42,7 @@ func (s *Server) siteViews(st *store.State) []siteView {
 			Domain: site.Domain, Domains: store.SiteDomains(&site),
 			RootPath: site.RootPath, Type: site.Type,
 			ProxyTo: site.ProxyTo, PHPVersion: site.PHPVersion, PHPAddr: site.PHPAddr, Template: site.Template,
+			DBContainer: site.DBContainer, DBName: site.DBName,
 			Rewrite: site.Rewrite, Custom: site.Custom, Remark: site.Remark, SSL: site.SSL, Enabled: site.Enabled,
 			ConfPath: s.Sites.ConfPath(site.Domain), CreatedAt: site.CreatedAt.Format(time.RFC3339),
 			CertDays: -1,
@@ -74,18 +77,20 @@ func (s *Server) handleSiteList(w http.ResponseWriter, r *http.Request) {
 }
 
 type siteReq struct {
-	Domain     string   `json:"domain"`
-	Domains    []string `json:"domains"`
-	RootPath   string   `json:"root_path"`
-	Type       string   `json:"type"`
-	ProxyTo    string   `json:"proxy_to"`
-	PHPVersion string   `json:"php_version"`
-	PHPAddr    string   `json:"php_addr"`
-	Template   string   `json:"template"`
-	Rewrite    string   `json:"rewrite"`
-	Custom     string   `json:"custom"`
-	Remark     string   `json:"remark"`
-	SSL        bool     `json:"ssl"`
+	Domain      string   `json:"domain"`
+	Domains     []string `json:"domains"`
+	RootPath    string   `json:"root_path"`
+	Type        string   `json:"type"`
+	ProxyTo     string   `json:"proxy_to"`
+	PHPVersion  string   `json:"php_version"`
+	PHPAddr     string   `json:"php_addr"`
+	DBContainer string   `json:"db_container"`
+	DBName      string   `json:"db_name"`
+	Template    string   `json:"template"`
+	Rewrite     string   `json:"rewrite"`
+	Custom      string   `json:"custom"`
+	Remark      string   `json:"remark"`
+	SSL         bool     `json:"ssl"`
 }
 
 func (req siteReq) params(ssl bool, certPath, keyPath string) sites.Params {
@@ -184,6 +189,7 @@ func (s *Server) handleSiteCreate(w http.ResponseWriter, r *http.Request) {
 	site := store.Site{
 		ID: randID(), Domain: req.Domain, Domains: domains, RootPath: req.RootPath, ConfPath: confPath,
 		Type: req.Type, ProxyTo: req.ProxyTo, PHPVersion: req.PHPVersion, PHPAddr: req.PHPAddr,
+		DBContainer: strings.TrimSpace(req.DBContainer), DBName: strings.TrimSpace(req.DBName),
 		Template: req.Template, Rewrite: req.Rewrite, Custom: req.Custom, Remark: req.Remark,
 		SSL: false, Enabled: true, CreatedAt: time.Now(),
 	}
@@ -290,6 +296,8 @@ func (s *Server) handleSiteUpdate(w http.ResponseWriter, r *http.Request) {
 			v.ProxyTo = req.ProxyTo
 			v.PHPVersion = req.PHPVersion
 			v.PHPAddr = req.PHPAddr
+			v.DBContainer = strings.TrimSpace(req.DBContainer)
+			v.DBName = strings.TrimSpace(req.DBName)
 			v.Template = req.Template
 			v.Rewrite = req.Rewrite
 			v.Custom = req.Custom

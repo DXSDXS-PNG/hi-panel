@@ -19,6 +19,7 @@ import (
 
 	"hellopanel/internal/appstore"
 	"hellopanel/internal/auth"
+	"hellopanel/internal/backups"
 	"hellopanel/internal/config"
 	"hellopanel/internal/cronjob"
 	"hellopanel/internal/files"
@@ -44,6 +45,7 @@ type Server struct {
 	Apps    *appstore.Manager
 	Cron    *cronjob.Manager
 	Sec     *secevents.Manager
+	Backups *backups.Manager
 	Limiter *auth.Limiter
 
 	Version   string
@@ -80,6 +82,7 @@ func New(cfg *config.Config, cfgPath string, st *store.Store, auditor *store.Aud
 	s.Apps = appstore.New(cfg.DataDir)
 	s.Cron = cronjob.New("/etc/cron.d/hello-panel")
 	s.Sec = secevents.New(cfg.DataDir)
+	s.Backups = backups.New(cfg.DataDir)
 	s.Files.SetOnChange(func(paths []string) { s.Sec.MarkPanel(paths...) })
 	s.mux = s.routes()
 	return s, nil
@@ -167,6 +170,10 @@ func (s *Server) routes() *http.ServeMux {
 	mux.Handle("POST /api/security/fim/whitelist", s.authed(s.handleSecurityWhitelist))
 	mux.Handle("POST /api/security/fim/quarantine", s.authed(s.handleSecurityQuarantine))
 	mux.Handle("POST /api/security/fim/pause", s.authed(s.handleSecurityPause))
+	mux.Handle("GET /api/backups", s.authed(s.handleBackupList))
+	mux.Handle("POST /api/backups/create", s.authed(s.handleBackupCreate))
+	mux.Handle("POST /api/backups/delete", s.authed(s.handleBackupDelete))
+	mux.Handle("POST /api/backups/restore", s.authed(s.handleBackupRestore))
 
 	mux.Handle("GET /api/files", s.authed(s.handleFileList))
 	mux.Handle("GET /api/files/stat", s.authed(s.handleFileStat))

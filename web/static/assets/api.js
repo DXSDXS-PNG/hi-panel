@@ -156,6 +156,10 @@ export const api = {
   securityWhitelist: (path) => request('/api/security/fim/whitelist', { method: 'POST', body: { path } }),
   securityQuarantine: (path) => request('/api/security/fim/quarantine', { method: 'POST', body: { path } }),
   securityPause: (data) => request('/api/security/fim/pause', { method: 'POST', body: data }),
+  backups: () => request('/api/backups'),
+  createBackup: (data) => request('/api/backups/create', { method: 'POST', body: data }),
+  deleteBackup: (id) => request('/api/backups/delete', { method: 'POST', body: { id } }),
+  restoreBackup: (id, confirm) => request('/api/backups/restore', { method: 'POST', body: { id, confirm } }),
 
   apps: () => request('/api/apps'),
   activeTasks: () => request('/api/apps/active'),
