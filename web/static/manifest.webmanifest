@@ -1,7 +1,7 @@
 {
-  "name": "Hi Panel",
+  "name": "Hi Panel（你好面板）· Linux 云服务器可视化管理面板",
   "short_name": "Hi Panel",
-  "description": "让云服务器像手机一样好用的可视化面板",
+  "description": "Linux 云服务器可视化管理面板",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#f4f6fb",

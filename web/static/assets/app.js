@@ -1,5 +1,7 @@
 // Hi Panel · 应用入口（登录、初始化、主框架、路由）
 
+const SITE_TITLE = 'Hi Panel（你好面板）· Linux 云服务器可视化管理面板';
+
 import { api, ApiError } from './api.js';
 import {
   esc, icon, toast, modal, dropdown,
@@ -73,7 +75,7 @@ async function boot() {
     return;
   }
   state.meta = meta;
-  document.title = `${meta.panel_name} · 云服务器管理`;
+  document.title = SITE_TITLE;
   if (meta.needs_setup) {
     renderSetup();
     return;
@@ -559,7 +561,7 @@ async function route() {
   const crumb = document.getElementById('topbar-crumb');
   if (title) title.textContent = page.label;
   if (crumb) crumb.textContent = '';
-  document.title = `${page.label} · ${state.meta?.panel_name || 'Hi Panel'}`;
+  document.title = page.label ? `${page.label} · ${SITE_TITLE}` : SITE_TITLE;
   const root = document.getElementById('page');
   root.innerHTML = '';
   const ctx = {
