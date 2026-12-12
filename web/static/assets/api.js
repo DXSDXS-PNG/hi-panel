@@ -151,6 +151,8 @@ export const api = {
   security: () => request('/api/security'),
   saveSecurity: (data) => request('/api/security', { method: 'POST', body: data }),
   testAI: () => request('/api/ai/test', { method: 'POST', body: {} }),
+  securityEvents: (limit = 100) => request(`/api/security/events?limit=${limit}`),
+  securityRescan: () => request('/api/security/fim/rescan', { method: 'POST', body: {} }),
 
   apps: () => request('/api/apps'),
   activeTasks: () => request('/api/apps/active'),

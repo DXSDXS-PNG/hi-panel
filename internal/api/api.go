@@ -22,6 +22,7 @@ import (
 	"hellopanel/internal/config"
 	"hellopanel/internal/cronjob"
 	"hellopanel/internal/files"
+	"hellopanel/internal/secevents"
 	"hellopanel/internal/sites"
 	"hellopanel/internal/sslcert"
 	"hellopanel/internal/store"
@@ -42,6 +43,7 @@ type Server struct {
 	SSL     *sslcert.Manager
 	Apps    *appstore.Manager
 	Cron    *cronjob.Manager
+	Sec     *secevents.Manager
 	Limiter *auth.Limiter
 
 	Version   string
@@ -77,6 +79,7 @@ func New(cfg *config.Config, cfgPath string, st *store.Store, auditor *store.Aud
 	s.SSL = sslcert.New(cfg.Acme, filepath.Join(cfg.DataDir, "certs"))
 	s.Apps = appstore.New(cfg.DataDir)
 	s.Cron = cronjob.New("/etc/cron.d/hello-panel")
+	s.Sec = secevents.New(cfg.DataDir)
 	s.mux = s.routes()
 	return s, nil
 }
@@ -91,6 +94,7 @@ func (s *Server) Start(ctx context.Context) {
 	s.bgCtx = ctx
 	s.Sys.Start()
 	go s.certJanitor(ctx)
+	s.Sec.Start(ctx, s.securityRoots)
 	if strings.TrimSpace(s.Cfg.Platform.URL) != "" && strings.TrimSpace(s.Cfg.Platform.Token) != "" {
 		s.startPlatformHeartbeat()
 	}
@@ -157,6 +161,8 @@ func (s *Server) routes() *http.ServeMux {
 	mux.Handle("GET /api/security", s.authed(s.handleSecurityGet))
 	mux.Handle("POST /api/security", s.authed(s.handleSecuritySet))
 	mux.Handle("POST /api/ai/test", s.authed(s.handleAITest))
+	mux.Handle("GET /api/security/events", s.authed(s.handleSecurityEvents))
+	mux.Handle("POST /api/security/fim/rescan", s.authed(s.handleSecurityRescan))
 
 	mux.Handle("GET /api/files", s.authed(s.handleFileList))
 	mux.Handle("GET /api/files/stat", s.authed(s.handleFileStat))

@@ -377,6 +377,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	s.Audit.Log(store.AuditEntry{
 		Time: time.Now(), User: user.Username, Action: "login", Target: ip, IP: ip, OK: true,
 	})
+	s.Sec.RecordLogin(user.Username, ip, r.UserAgent(), user.LastLoginIP)
 	okMsg(w, "登录成功", map[string]any{
 		"user":            toUserView(&user),
 		"must_change_pwd": user.MustChange,
