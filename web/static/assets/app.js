@@ -8,6 +8,7 @@ import { readCookie } from './api.js';
 import { listTasks, subscribeTasks } from './tasks.js';
 import * as overviewPage from './pages/overview.js';
 import * as filesPage from './pages/files.js';
+import * as securityPage from './pages/security.js';
 import * as sitesPage from './pages/sites.js';
 import * as databasesPage from './pages/databases.js';
 import * as sslPage from './pages/ssl.js';
@@ -27,6 +28,7 @@ const PAGES = [
   { key: 'databases', label: '数据库', icon: 'database', group: '常用', page: databasesPage },
   { key: 'ssl', label: 'SSL 证书', icon: 'shield', group: '常用', page: sslPage },
   { key: 'files', label: '文件', icon: 'folder', group: '常用', page: filesPage },
+  { key: 'security', label: '安全', icon: 'shield', group: '常用', page: securityPage },
   { key: 'trash', label: '回收站', icon: 'trash', group: '常用', page: trashPage },
   { key: 'appstore', label: '应用商店', icon: 'box', group: '运维', page: appstorePage },
   { key: 'tasks', label: '计划任务', icon: 'clock', group: '运维', page: tasksPage },
