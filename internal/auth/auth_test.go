@@ -6,27 +6,27 @@ import (
 )
 
 func TestPasswordHashAndVerify(t *testing.T) {
-	hash, err := HashPassword("HelloPanel2026!x")
+	hash, err := HashPassword("HiPanel2026!x")
 	if err != nil {
 		t.Fatalf("hash: %v", err)
 	}
 	if !strings.HasPrefix(hash, "pbkdf2-sha256$") {
 		t.Fatalf("unexpected hash format: %s", hash)
 	}
-	if !VerifyPassword(hash, "HelloPanel2026!x") {
+	if !VerifyPassword(hash, "HiPanel2026!x") {
 		t.Fatal("correct password should verify")
 	}
-	if VerifyPassword(hash, "HelloPanel2026!y") {
+	if VerifyPassword(hash, "HiPanel2026!y") {
 		t.Fatal("wrong password must not verify")
 	}
-	if VerifyPassword("garbage", "HelloPanel2026!x") {
+	if VerifyPassword("garbage", "HiPanel2026!x") {
 		t.Fatal("garbage hash must not verify")
 	}
 }
 
 func TestHashPasswordSaltsDiffer(t *testing.T) {
-	a, _ := HashPassword("HelloPanel2026!x")
-	b, _ := HashPassword("HelloPanel2026!x")
+	a, _ := HashPassword("HiPanel2026!x")
+	b, _ := HashPassword("HiPanel2026!x")
 	if a == b {
 		t.Fatal("same password should produce different hashes (random salt)")
 	}
@@ -42,7 +42,7 @@ func TestValidatePassword(t *testing.T) {
 		{"admin", false},
 		{"11111111", false},
 		{"Admin12345", false}, // 命中太弱列表
-		{"HelloPanel2026!x", true},
+		{"HiPanel2026!x", true},
 		{"aVeryLongPassword_2026", true},
 	}
 	for _, c := range cases {

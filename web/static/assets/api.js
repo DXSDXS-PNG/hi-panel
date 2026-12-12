@@ -1,4 +1,4 @@
-// 你好面板 · API 客户端
+// Hi Panel · API 客户端
 // 所有请求同源；写请求自动带上 X-CSRF-Token（CSRF Cookie 由服务端下发）。
 
 export class ApiError extends Error {

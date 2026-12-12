@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 构建 / 打包 你好面板
+# 构建 / 打包 Hi Panel
 # 用法：
 #   bash scripts/build.sh             # 默认版本 0.1.0
 #   VERSION=0.1.1 bash scripts/build.sh

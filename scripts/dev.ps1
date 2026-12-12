@@ -1,4 +1,4 @@
-# 你好面板 · Windows 本地开发脚本
+# Hi Panel · Windows 本地开发脚本
 # 用法：powershell -ExecutionPolicy Bypass -File scripts\dev.ps1
 # 需要 Go 1.24+ 在 PATH 中。
 

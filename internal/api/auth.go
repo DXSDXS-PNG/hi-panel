@@ -625,7 +625,7 @@ func (s *Server) handleTOTPSetup(w http.ResponseWriter, r *http.Request) {
 	})
 	ok(w, map[string]any{
 		"secret": secret,
-		"uri":    auth.TOTPURI(secret, cur.user.Username, "Hello Panel"),
+		"uri":    auth.TOTPURI(secret, cur.user.Username, "Hi Panel"),
 	})
 }
 

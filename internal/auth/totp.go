@@ -72,7 +72,7 @@ func VerifyTOTP(secret, code string, t time.Time) (int64, bool) {
 // TOTPURI 返回可直接导入验证器 App 的 otpauth URI。
 func TOTPURI(secret, username, issuer string) string {
 	if issuer == "" {
-		issuer = "Hello Panel"
+		issuer = "Hi Panel"
 	}
 	label := url.PathEscape(issuer + ":" + username)
 	q := url.Values{}

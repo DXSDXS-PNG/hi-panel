@@ -326,7 +326,7 @@ func TestStaticAndSecurityHeaders(t *testing.T) {
 	if resp.StatusCode != 200 {
 		t.Fatalf("index: %d", resp.StatusCode)
 	}
-	if !strings.Contains(body.String(), "你好面板") {
+	if !strings.Contains(body.String(), "Hi Panel") {
 		t.Fatal("index page should contain panel name")
 	}
 	if resp.Header.Get("X-Content-Type-Options") != "nosniff" {

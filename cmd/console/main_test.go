@@ -180,7 +180,7 @@ func TestConsoleServesInstallScriptAndBinary(t *testing.T) {
 	}
 	body, _ := io.ReadAll(resp.Body)
 	resp.Body.Close()
-	if resp.StatusCode != 200 || !bytes.Contains(body, []byte("你好面板")) {
+	if resp.StatusCode != 200 || !bytes.Contains(body, []byte("Hi Panel")) {
 		t.Fatalf("install.sh not served: %d", resp.StatusCode)
 	}
 	if !bytes.Contains(body, []byte("--binary")) {

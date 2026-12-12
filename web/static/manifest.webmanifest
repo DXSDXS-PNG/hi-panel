@@ -1,6 +1,6 @@
 {
-  "name": "你好面板",
-  "short_name": "你好面板",
+  "name": "Hi Panel",
+  "short_name": "Hi Panel",
   "description": "让云服务器像手机一样好用的可视化面板",
   "start_url": "/",
   "display": "standalone",

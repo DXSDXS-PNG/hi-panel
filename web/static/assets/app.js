@@ -1,4 +1,4 @@
-// 你好面板 · 应用入口（登录、初始化、主框架、路由）
+// Hi Panel · 应用入口（登录、初始化、主框架、路由）
 
 import { api, ApiError } from './api.js';
 import {
@@ -118,7 +118,7 @@ function authArt() {
       <div class="auth-brand">
         <img src="/assets/img/logo.png" alt="" />
         <div>
-          <strong>你好面板</strong>
+          <strong>Hi Panel</strong>
           <div class="brand-sub">Linux.Hi.Cn</div>
         </div>
       </div>
@@ -327,7 +327,7 @@ function renderShell() {
         <div class="brand">
           <img src="/assets/img/logo.png" alt="" />
           <div>
-            <div class="brand-name">${esc(state.meta?.panel_name || '你好面板')}</div>
+            <div class="brand-name">${esc(state.meta?.panel_name || 'Hi Panel')}</div>
             <div class="brand-sub">Linux.Hi.Cn</div>
           </div>
           <div class="brand-progress" id="brand-progress" hidden title="任务进度">
@@ -559,7 +559,7 @@ async function route() {
   const crumb = document.getElementById('topbar-crumb');
   if (title) title.textContent = page.label;
   if (crumb) crumb.textContent = '';
-  document.title = `${page.label} · ${state.meta?.panel_name || '你好面板'}`;
+  document.title = `${page.label} · ${state.meta?.panel_name || 'Hi Panel'}`;
   const root = document.getElementById('page');
   root.innerHTML = '';
   const ctx = {

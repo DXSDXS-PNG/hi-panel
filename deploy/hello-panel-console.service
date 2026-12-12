@@ -1,6 +1,6 @@
 [Unit]
-Description=你好面板 · 平台控制台
-Documentation=https://github.com/hellopanel/hello-panel
+Description=Hi Panel · 平台控制台
+Documentation=https://github.com/DXSDXS-PNG/hi-panel
 After=network-online.target
 Wants=network-online.target
 

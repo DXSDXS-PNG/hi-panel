@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ============================================================
-# 你好面板 · 一键安装脚本（幂等，可重复执行）
+# Hi Panel · 一键安装脚本（幂等，可重复执行）
 #
 # 用法（在服务器上以 root 执行）：
 #   bash install.sh
@@ -36,7 +36,7 @@
 
 set -Eeuo pipefail
 
-PANEL_NAME="你好面板"
+PANEL_NAME="Hi Panel"
 BIN=/usr/local/bin/hello-panel
 CONFIG_DIR=/etc/hello-panel
 CONFIG=$CONFIG_DIR/config.json
@@ -70,7 +70,7 @@ die()  { printf '\n%s✗ %s%s\n' "$C_RED" "$*" "$C_RESET" >&2; printf '  完整�
 
 usage() {
   cat <<'EOF'
-你好面板 · 一键安装脚本
+Hi Panel · 一键安装脚本
 
 用法（在服务器上以 root 执行）：
   bash install.sh
@@ -370,7 +370,7 @@ step 7 "安装系统服务"
 cat > "$UNIT" <<EOF
 [Unit]
 Description=$PANEL_NAME · 云服务器可视化管理面板
-Documentation=https://github.com/hellopanel/hello-panel
+Documentation=https://github.com/DXSDXS-PNG/hi-panel
 After=network-online.target
 Wants=network-online.target
 

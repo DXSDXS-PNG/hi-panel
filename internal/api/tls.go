@@ -64,7 +64,7 @@ func GenerateSelfSigned(hosts []string) (certPEM, keyPEM []byte, err error) {
 	cn := "hello-panel.local"
 	tmpl := &x509.Certificate{
 		SerialNumber:          serial,
-		Subject:               pkix.Name{CommonName: cn, Organization: []string{"HelloPanel"}},
+		Subject:               pkix.Name{CommonName: cn, Organization: []string{"HiPanel"}},
 		NotBefore:             now.Add(-time.Hour),
 		NotAfter:              now.AddDate(3, 0, 0),
 		KeyUsage:              x509.KeyUsageDigitalSignature | x509.KeyUsageKeyEncipherment,

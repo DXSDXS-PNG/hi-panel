@@ -34,7 +34,7 @@ type Result struct {
 
 // knownUnits 是默认展示的服务日志。
 var knownUnits = []struct{ unit, label string }{
-	{"hello-panel", "你好面板自身"},
+	{"hello-panel", "Hi Panel 自身"},
 	{"nginx", "Nginx 网站服务"},
 	{"mysql", "MySQL 数据库"},
 	{"mariadb", "MariaDB 数据库"},

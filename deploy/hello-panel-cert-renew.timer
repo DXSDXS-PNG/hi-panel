@@ -1,5 +1,5 @@
 [Unit]
-Description=你好面板 · 每天检查证书续签
+Description=Hi Panel · 每天检查证书续签
 
 [Timer]
 OnCalendar=*-*-* 03:30:00

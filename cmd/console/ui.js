@@ -1,4 +1,4 @@
-// 你好面板 · 平台控制台前端（原生 ES Module）
+// Hi Panel · 平台控制台前端（原生 ES Module）
 
 const appEl = document.getElementById('app');
 let state = { user: null, servers: [], timer: 0 };
@@ -89,8 +89,8 @@ async function boot() {
 function authArt() {
   return `<div class="auth-left">
     <div class="brand">
-      <div class="mark">你</div>
-      <div><strong>你好面板</strong><span>HELLO PANEL CONSOLE</span></div>
+      <div class="mark">Hi</div>
+      <div><strong>Hi Panel</strong><span>HI PANEL CONSOLE</span></div>
     </div>
     <div class="auth-hero">
       <h1>把服务器，<br>装进<em>一个网页</em></h1>
@@ -178,8 +178,8 @@ function renderApp() {
     <header class="header">
       <div class="header-inner">
         <div class="brand">
-          <div class="mark">你</div>
-          <div><strong>你好面板 · 控制台</strong><span>HELLO PANEL CONSOLE</span></div>
+          <div class="mark">Hi</div>
+          <div><strong>Hi Panel · 控制台</strong><span>HI PANEL CONSOLE</span></div>
         </div>
         <div class="right">
           <span class="user">${esc(state.user.username)}</span>

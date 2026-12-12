@@ -325,7 +325,7 @@ func (m *Manager) Render(p Params) string {
 	domain := strings.ToLower(strings.TrimSpace(p.Domain))
 	names := strings.Join(siteNames(p), " ")
 	var b strings.Builder
-	b.WriteString("# 由你好面板生成 · " + time.Now().Format("2006-01-02 15:04:05") + "\n")
+	b.WriteString("# 由 Hi Panel生成 · " + time.Now().Format("2006-01-02 15:04:05") + "\n")
 	b.WriteString("# 如需手改，请在面板中编辑，面板会先做 nginx -t 校验再加载\n\n")
 
 	if p.SSL && p.CertPath != "" && p.KeyPath != "" {

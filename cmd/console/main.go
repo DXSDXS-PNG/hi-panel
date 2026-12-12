@@ -1,4 +1,4 @@
-// Package main 提供「你好面板」的轻量平台侧控制台。
+// Package main 提供「Hi Panel」的轻量平台侧控制台。
 //
 // 它只做三件事：
 //  1. 账号体系（注册 / 登录 / 会话）
@@ -896,7 +896,7 @@ func main() {
 		IdleTimeout:       60 * time.Second,
 	}
 	go func() {
-		log.Printf("你好面板控制台 v%s 已启动：http://%s", Version, *addr)
+		log.Printf("Hi Panel 控制台 v%s 已启动：http://%s", Version, *addr)
 		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			log.Fatalf("运行失败：%v", err)
 		}

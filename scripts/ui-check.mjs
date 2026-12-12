@@ -10,7 +10,7 @@ const OUT = new URL('../.dev/shots/', import.meta.url).pathname.replace(/^\//, '
 mkdirSync(OUT, { recursive: true });
 
 const USER = process.env.HP_USER || 'admin';
-const PASS = process.env.HP_PASS || 'HelloPanel2026!x';
+const PASS = process.env.HP_PASS || 'HiPanel2026!x';
 
 const version = await (await fetch(`${CDP}/json/version`)).json();
 const ws = new WebSocket(version.webSocketDebuggerUrl);

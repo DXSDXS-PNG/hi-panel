@@ -1,4 +1,4 @@
-# 把「你好面板」发布到 GitHub
+# 把「Hi Panel」发布到 GitHub
 
 可以。GitHub 适合做两件事：
 
@@ -61,7 +61,7 @@ git push -u origin main
 ## 3. 发布第一个版本
 
 ```bash
-git tag -a v0.1.0 -m "你好面板 v0.1.0"
+git tag -a v0.1.0 -m "Hi Panel v0.1.0"
 git push origin v0.1.0
 ```
 

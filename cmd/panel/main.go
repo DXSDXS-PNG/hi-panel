@@ -1,4 +1,4 @@
-// 你好面板 · 服务端入口
+// Hi Panel · 服务端入口
 //
 // 单二进制同时提供 HTTP API 与内嵌的 Web 界面，面向 Linux 云服务器。
 // 子命令：
@@ -72,7 +72,7 @@ func main() {
 			doctorCmd(os.Args[2:])
 			return
 		case "version", "-v", "--version":
-			fmt.Printf("你好面板 %s (build %s, commit %s, %s)\n", Version, BuildTime, Commit, runtime.Version())
+			fmt.Printf("Hi Panel %s (build %s, commit %s, %s)\n", Version, BuildTime, Commit, runtime.Version())
 			return
 		case "help", "-h", "--help":
 			usage()
@@ -87,7 +87,7 @@ func main() {
 }
 
 func usage() {
-	fmt.Print(`你好面板 · 云服务器可视化管理面板
+	fmt.Print(`Hi Panel · 云服务器可视化管理面板
 
 用法：
   hello-panel serve        启动面板（默认）
@@ -623,7 +623,7 @@ func doctorCmd(args []string) {
 	fs := flag.NewFlagSet("doctor", flag.ExitOnError)
 	cfgPath := fs.String("config", config.DefaultPath(), "配置文件路径")
 	_ = fs.Parse(args)
-	fmt.Printf("你好面板 %s 环境自检\n", Version)
+	fmt.Printf("Hi Panel %s 环境自检\n", Version)
 	fmt.Printf("  系统：%s/%s  内核：%s\n", runtime.GOOS, runtime.GOARCH, kernelInfo())
 	fmt.Printf("  配置文件：%s\n", *cfgPath)
 	cfg, err := config.Load(*cfgPath)

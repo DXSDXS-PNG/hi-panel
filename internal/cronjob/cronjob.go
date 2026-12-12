@@ -187,7 +187,7 @@ func (m *Manager) Sync(tasks []Task) error {
 		return errors.New("计划任务仅在 Linux 服务器上可用")
 	}
 	var b strings.Builder
-	b.WriteString("# 由你好面板自动生成，请勿手工修改\n")
+	b.WriteString("# 由 Hi Panel自动生成，请勿手工修改\n")
 	b.WriteString("# 修改请回面板「计划任务」页面，手工修改会在下次保存时被覆盖\n")
 	b.WriteString("SHELL=/bin/bash\nPATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin\n\n")
 	for _, t := range tasks {

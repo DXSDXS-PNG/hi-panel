@@ -87,7 +87,7 @@ type Config struct {
 
 // Default 返回一份可直接运行的默认配置（Linux 生产布局）。
 func Default() Config {
-	name := "你好面板"
+	name := "Hi Panel"
 	if runtime.GOOS == "windows" {
 		wd, _ := os.Getwd()
 		return Config{

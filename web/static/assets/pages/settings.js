@@ -67,7 +67,7 @@ export async function render(root, ctx) {
         <div class="card-body">
           <div class="form-grid">
             <label class="field"><span class="label">面板名称</span>
-              <input class="input" id="set-name" maxlength="20" placeholder="你好面板" /></label>
+              <input class="input" id="set-name" maxlength="20" placeholder="Hi Panel" /></label>
             <label class="field"><span class="label">证书联系邮箱</span>
               <input class="input" id="set-email" type="email" placeholder="you@example.com" /></label>
             <label class="field"><span class="label">证书机构</span>

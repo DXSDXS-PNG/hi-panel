@@ -1,4 +1,4 @@
-// 你好面板 · 冒烟测试脚本（Node.js 18+，无第三方依赖）
+// Hi Panel · 冒烟测试脚本（Node.js 18+，无第三方依赖）
 //
 // 用法：
 //   node scripts/smoke.mjs
@@ -13,7 +13,7 @@ import crypto from 'node:crypto';
 const BASE = process.env.HP_BASE || 'http://127.0.0.1:8888';
 const USER = process.env.HP_USER || 'admin';
 const PASS = process.env.HP_PASS || '';
-const NEWPASS = process.env.HP_NEWPASS || 'HelloPanel2026!x';
+const NEWPASS = process.env.HP_NEWPASS || 'HiPanel2026!x';
 
 const cookies = new Map();
 let csrf = '';
@@ -103,7 +103,7 @@ async function main() {
   let r = await request('/api/files/mkdir', { method: 'POST', body: { path: workDir } });
   log('创建目录', r.json?.code === 0, r.json?.msg);
 
-  r = await request('/api/files/write', { method: 'POST', body: { path: workDir + '/hello.txt', content: '你好面板 smoke test\n' } });
+  r = await request('/api/files/write', { method: 'POST', body: { path: workDir + '/hello.txt', content: 'Hi Panel smoke test\n' } });
   log('写入文件', r.json?.code === 0);
 
   r = await request('/api/files/read?path=' + encodeURIComponent(workDir + '/hello.txt'));

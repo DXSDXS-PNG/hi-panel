@@ -65,7 +65,7 @@ jobs:
             gh release upload "$GITHUB_REF_NAME" release/* --clobber
           else
             gh release create "$GITHUB_REF_NAME" release/* \
-              --title "你好面板 ${GITHUB_REF_NAME}" \
+              --title "Hi Panel ${GITHUB_REF_NAME}" \
               --notes-file CHANGELOG.md \
               --verify-tag
           fi

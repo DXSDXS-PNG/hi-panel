@@ -1,5 +1,5 @@
 [Unit]
-Description=你好面板 · 证书续签检查
+Description=Hi Panel · 证书续签检查
 After=network-online.target
 Wants=network-online.target
 
