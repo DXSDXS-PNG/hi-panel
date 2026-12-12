@@ -27,6 +27,8 @@ let auditPage = 1;
 const AUDIT_PAGE_SIZE = 10;
 let sitesData = [];
 let backupsData = [];
+let eventItems = [];
+let eventFilter = 'all';
 
 export async function render(root, ctx) {
   root.innerHTML = `
@@ -56,7 +58,17 @@ export async function render(root, ctx) {
         <div class="card-body" id="sec-fim"></div>
       </div>
       <div class="card">
-        <div class="card-head"><div><h3>安全事件</h3></div></div>
+        <div class="card-head">
+          <div><h3>安全事件</h3></div>
+          <div class="card-actions">
+            <select class="select" id="sec-event-filter" style="width:120px;height:32px">
+              <option value="all">全部等级</option>
+              <option value="info">提示</option>
+              <option value="warning">警告</option>
+              <option value="critical">高危</option>
+            </select>
+          </div>
+        </div>
         <div id="sec-events"></div>
       </div>
       <div class="card">
@@ -77,6 +89,10 @@ export async function render(root, ctx) {
     } catch (err) {
       toast(err.message, 'error');
     }
+  });
+  document.getElementById('sec-event-filter').addEventListener('change', (e) => {
+    eventFilter = e.target.value;
+    renderEvents(eventItems);
   });
   document.getElementById('sec-pause').addEventListener('click', async () => {
     const paused = fimStatus.paused_until && new Date(fimStatus.paused_until).getTime() > Date.now();
@@ -115,7 +131,8 @@ export async function render(root, ctx) {
       renderAccess(security);
       renderBackups();
       renderFIM(secNews.status || {});
-      renderEvents(secNews.events || []);
+      eventItems = secNews.events || [];
+      renderEvents(eventItems);
       renderAudit(audit.items || []);
       if (notify) toast('已刷新');
     } catch (err) {
@@ -274,15 +291,16 @@ export async function render(root, ctx) {
 
   function renderEvents(items) {
     const box = document.getElementById('sec-events');
-    if (!items.length) {
-      box.innerHTML = emptyState({ iconName: 'shield', title: '暂无安全事件' });
+    const filtered = eventFilter === 'all' ? items : items.filter((ev) => ev.severity === eventFilter);
+    if (!filtered.length) {
+      box.innerHTML = emptyState({ iconName: 'shield', title: eventFilter === 'all' ? '暂无安全事件' : '没有符合条件的事件' });
       return;
     }
-    const sev = { critical: ['严重', 'red'], warning: ['警告', 'amber'], info: ['提示', 'gray'] };
+    const sev = { critical: ['高危', 'red'], warning: ['警告', 'amber'], info: ['提示', 'gray'] };
     const kind = { login: '登录', file: '文件', system: '系统' };
     box.innerHTML = `<div class="table-wrap"><table class="table">
-      <thead><tr><th>时间</th><th>级别</th><th>事件</th><th class="hide-sm">对象</th></tr></thead>
-      <tbody>${items.slice(0, 60).map((ev) => {
+      <thead><tr><th>时间</th><th>等级</th><th>事件</th><th class="hide-sm">对象</th></tr></thead>
+      <tbody>${filtered.slice(0, 60).map((ev) => {
         const [label, color] = sev[ev.severity] || sev.info;
         const canAct = ev.kind === 'file' && ev.path && !String(ev.title || '').includes('删除');
         return `<tr>
