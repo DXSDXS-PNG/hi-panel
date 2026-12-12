@@ -21,7 +21,7 @@ curl -fsSL https://github.com/DXSDXS-PNG/hi-panel/releases/latest/download/insta
 指定版本：
 
 ```bash
-curl -fsSL https://github.com/DXSDXS-PNG/hi-panel/releases/download/v0.1.2/install.sh | bash
+curl -fsSL https://github.com/DXSDXS-PNG/hi-panel/releases/download/v0.1.3/install.sh | bash
 ```
 
 离线安装：
