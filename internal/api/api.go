@@ -167,6 +167,8 @@ func (s *Server) routes() *http.ServeMux {
 	mux.Handle("POST /api/security", s.authed(s.handleSecuritySet))
 	mux.Handle("POST /api/ai/test", s.authed(s.handleAITest))
 	mux.Handle("GET /api/security/events", s.authed(s.handleSecurityEvents))
+	mux.Handle("POST /api/security/events/analyze", s.authed(s.handleSecurityAnalyze))
+	mux.Handle("POST /api/security/events/handle", s.authed(s.handleSecurityHandle))
 	mux.Handle("POST /api/security/fim/rescan", s.authed(s.handleSecurityRescan))
 	mux.Handle("POST /api/security/fim/whitelist", s.authed(s.handleSecurityWhitelist))
 	mux.Handle("POST /api/security/fim/quarantine", s.authed(s.handleSecurityQuarantine))

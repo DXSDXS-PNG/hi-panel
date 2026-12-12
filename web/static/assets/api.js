@@ -152,6 +152,8 @@ export const api = {
   saveSecurity: (data) => request('/api/security', { method: 'POST', body: data }),
   testAI: () => request('/api/ai/test', { method: 'POST', body: {} }),
   securityEvents: (limit = 100) => request(`/api/security/events?limit=${limit}`),
+  analyzeSecurityEvent: (id) => request('/api/security/events/analyze', { method: 'POST', body: { id } }),
+  handleSecurityEvent: (id, repair) => request('/api/security/events/handle', { method: 'POST', body: { id, repair } }),
   securityRescan: () => request('/api/security/fim/rescan', { method: 'POST', body: {} }),
   securityWhitelist: (path) => request('/api/security/fim/whitelist', { method: 'POST', body: { path } }),
   securityQuarantine: (path) => request('/api/security/fim/quarantine', { method: 'POST', body: { path } }),

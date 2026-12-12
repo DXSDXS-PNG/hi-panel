@@ -18,15 +18,28 @@ import (
 )
 
 type Event struct {
-	Time     time.Time `json:"time"`
-	Kind     string    `json:"kind"` // login | file | system
-	Severity string    `json:"severity"`
-	Title    string    `json:"title"`
-	Detail   string    `json:"detail,omitempty"`
-	User     string    `json:"user,omitempty"`
-	IP       string    `json:"ip,omitempty"`
-	Site     string    `json:"site,omitempty"`
-	Path     string    `json:"path,omitempty"`
+	ID        string    `json:"id,omitempty"`
+	Time      time.Time `json:"time"`
+	Kind      string    `json:"kind"` // login | file | system
+	Severity  string    `json:"severity"`
+	Title     string    `json:"title"`
+	Detail    string    `json:"detail,omitempty"`
+	User      string    `json:"user,omitempty"`
+	IP        string    `json:"ip,omitempty"`
+	Site      string    `json:"site,omitempty"`
+	Path      string    `json:"path,omitempty"`
+	Analysis  string    `json:"analysis,omitempty"`
+	Intrusion bool      `json:"intrusion,omitempty"`
+	Analyzed  bool      `json:"analyzed,omitempty"`
+	Handled   bool      `json:"handled,omitempty"`
+}
+
+type eventState struct {
+	Analysis  string    `json:"analysis,omitempty"`
+	Intrusion bool      `json:"intrusion,omitempty"`
+	Analyzed  bool      `json:"analyzed,omitempty"`
+	Handled   bool      `json:"handled,omitempty"`
+	UpdatedAt time.Time `json:"updated_at,omitempty"`
 }
 
 type Root struct {
@@ -54,8 +67,10 @@ type Manager struct {
 	eventMu       sync.Mutex
 	dir           string
 	eventsFile    string
+	stateFile     string
 	baselineFile  string
 	whitelistFile string
+	states        map[string]eventState
 	roots         func() []Root
 	baseline      map[string]fileInfo
 	whitelist     []string
@@ -69,14 +84,17 @@ func New(dataDir string) *Manager {
 	_ = os.MkdirAll(dir, 0o700)
 	m := &Manager{
 		dir: dir, eventsFile: filepath.Join(dir, "events.jsonl"),
+		stateFile:     filepath.Join(dir, "event-state.json"),
 		baselineFile:  filepath.Join(dir, "fim-baseline.json"),
 		whitelistFile: filepath.Join(dir, "fim-whitelist.json"),
 		baseline:      map[string]fileInfo{},
+		states:        map[string]eventState{},
 		panelMarks:    map[string]time.Time{},
 		status:        Status{Enabled: true},
 	}
 	m.loadBaseline()
 	m.loadWhitelist()
+	m.loadStates()
 	return m
 }
 
@@ -101,6 +119,59 @@ func (m *Manager) saveBaseline(b map[string]fileInfo) {
 	if os.WriteFile(tmp, data, 0o600) == nil {
 		_ = os.Rename(tmp, m.baselineFile)
 	}
+}
+
+func (m *Manager) loadStates() {
+	data, err := os.ReadFile(m.stateFile)
+	if err != nil || len(data) == 0 {
+		return
+	}
+	var st map[string]eventState
+	if json.Unmarshal(data, &st) == nil {
+		m.states = st
+	}
+}
+
+func (m *Manager) saveStatesLocked() {
+	data, _ := json.MarshalIndent(m.states, "", "  ")
+	tmp := m.stateFile + ".tmp"
+	if os.WriteFile(tmp, data, 0o600) == nil {
+		_ = os.Rename(tmp, m.stateFile)
+	}
+}
+
+func eventID(e Event) string {
+	sum := sha256.Sum256([]byte(e.Time.String() + "|" + e.Kind + "|" + e.Title + "|" + e.Detail + "|" + e.Path + "|" + e.User + "|" + e.IP))
+	return "evt-" + hex.EncodeToString(sum[:8])
+}
+
+func (m *Manager) SetAnalysis(id, analysis string, intrusion bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	st := m.states[id]
+	st.Analysis, st.Intrusion, st.Analyzed = analysis, intrusion, true
+	st.UpdatedAt = time.Now()
+	m.states[id] = st
+	m.saveStatesLocked()
+}
+
+func (m *Manager) SetHandled(id string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	st := m.states[id]
+	st.Handled = true
+	st.UpdatedAt = time.Now()
+	m.states[id] = st
+	m.saveStatesLocked()
+}
+
+func (m *Manager) EventByID(id string) (Event, bool) {
+	for _, e := range m.Events(300) {
+		if e.ID == id {
+			return e, true
+		}
+	}
+	return Event{}, false
 }
 
 func (m *Manager) loadWhitelist() {
@@ -221,6 +292,9 @@ func (m *Manager) pathInRoots(path string) bool {
 		return false
 	}
 	for _, r := range roots() {
+		if r.Site == "system" {
+			continue
+		}
 		p := filepath.Clean(r.Path)
 		if path == p || strings.HasPrefix(path, p+string(os.PathSeparator)) {
 			return true
@@ -232,6 +306,9 @@ func (m *Manager) pathInRoots(path string) bool {
 func (m *Manager) Record(e Event) {
 	if e.Time.IsZero() {
 		e.Time = time.Now()
+	}
+	if e.ID == "" {
+		e.ID = eventID(e)
 	}
 	if e.Severity == "" {
 		e.Severity = "info"
@@ -308,9 +385,21 @@ func (m *Manager) Events(limit int) []Event {
 		lines = append(lines, sc.Text())
 	}
 	out := make([]Event, 0, limit)
+	m.mu.Lock()
+	states := make(map[string]eventState, len(m.states))
+	for k, v := range m.states {
+		states[k] = v
+	}
+	m.mu.Unlock()
 	for i := len(lines) - 1; i >= 0 && len(out) < limit; i-- {
 		var e Event
 		if json.Unmarshal([]byte(lines[i]), &e) == nil {
+			if e.ID == "" {
+				e.ID = eventID(e)
+			}
+			if st, ok := states[e.ID]; ok {
+				e.Analysis, e.Intrusion, e.Analyzed, e.Handled = st.Analysis, st.Intrusion, st.Analyzed, st.Handled
+			}
 			out = append(out, e)
 		}
 	}

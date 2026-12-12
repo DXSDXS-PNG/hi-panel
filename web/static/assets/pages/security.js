@@ -299,20 +299,77 @@ export async function render(root, ctx) {
     const sev = { critical: ['高危', 'red'], warning: ['警告', 'amber'], info: ['提示', 'gray'] };
     const kind = { login: '登录', file: '文件', system: '系统' };
     box.innerHTML = `<div class="table-wrap"><table class="table">
-      <thead><tr><th>时间</th><th>等级</th><th>事件</th><th class="hide-sm">对象</th></tr></thead>
+      <thead><tr><th>时间</th><th>等级</th><th>事件</th><th class="hide-sm">对象 / 处置</th></tr></thead>
       <tbody>${filtered.slice(0, 60).map((ev) => {
         const [label, color] = sev[ev.severity] || sev.info;
         const canAct = ev.kind === 'file' && ev.path && !String(ev.title || '').includes('删除');
+        const aiAction = ev.handled
+          ? badge('已处理', 'green')
+          : ev.analyzed
+            ? `<button class="btn btn-primary btn-sm" data-event-handle="${esc(ev.id)}">处理该事件</button>`
+            : `<button class="btn btn-ghost btn-sm" data-event-ai="${esc(ev.id)}">AI 分析</button>`;
         return `<tr>
           <td class="tiny mono">${esc(fmtDate(ev.time))}</td>
           <td>${badge(label, color)}</td>
-          <td><div>${esc(ev.title)}</div><div class="tiny muted">${esc(ev.detail || '')}</div></td>
+          <td>
+            <div>${esc(ev.title)}</div>
+            <div class="tiny muted">${esc(ev.detail || '')}</div>
+            ${ev.analysis ? `<div class="tiny" style="margin-top:6px;white-space:pre-line;color:var(--text-2)">${esc(ev.analysis)}</div>` : ''}
+          </td>
           <td class="hide-sm tiny muted">${esc(kind[ev.kind] || ev.kind || '')}${ev.site ? ` · ${esc(ev.site)}` : ''}${ev.ip ? ` · <span class="mono">${esc(ev.ip)}</span>` : ''}
-            ${canAct ? `<div class="actions" style="margin-top:6px"><button class="btn btn-ghost btn-sm" data-fim-whitelist="${esc(ev.path)}">加白</button><button class="btn btn-ghost btn-sm" data-fim-quarantine="${esc(ev.path)}">隔离</button></div>` : ''}
+            <div class="actions" style="margin-top:6px;justify-content:flex-start;flex-wrap:wrap">
+              ${aiAction}
+              ${canAct ? `<button class="btn btn-ghost btn-sm" data-fim-whitelist="${esc(ev.path)}">加白</button><button class="btn btn-ghost btn-sm" data-fim-quarantine="${esc(ev.path)}">隔离</button>` : ''}
+            </div>
           </td>
         </tr>`;
       }).join('')}</tbody>
     </table></div>`;
+
+    box.querySelectorAll('[data-event-ai]').forEach((b) => b.addEventListener('click', async () => {
+      b.disabled = true;
+      b.textContent = '分析中…';
+      try {
+        await api.analyzeSecurityEvent(b.dataset.eventAi);
+        toast('AI 分析完成');
+        await load();
+      } catch (err) {
+        toast(err.message, 'error');
+        b.disabled = false;
+        b.textContent = 'AI 分析';
+      }
+    }));
+    box.querySelectorAll('[data-event-handle]').forEach((b) => b.addEventListener('click', async () => {
+      const ev = filtered.find((x) => x.id === b.dataset.eventHandle);
+      if (!ev) return;
+      const body = document.createElement('div');
+      body.innerHTML = `<div style="display:grid;gap:10px">
+        <div><strong>${esc(ev.title)}</strong><div class="tiny muted">${esc(ev.detail || '')}</div></div>
+        ${ev.analysis ? `<div class="notice warn" style="margin:0"><div style="white-space:pre-line">${esc(ev.analysis)}</div></div>` : ''}
+        <label class="checkbox"><input type="checkbox" id="event-repair" /> 针对该事件执行修复处理</label>
+      </div>`;
+      const m = modal({
+        title: '处理安全事件',
+        body,
+        footer: [
+          { label: '取消', variant: 'btn-ghost' },
+          {
+            label: '确认处理', variant: 'btn-primary',
+            onClick: async () => {
+              try {
+                const res = await api.handleSecurityEvent(ev.id, body.querySelector('#event-repair').checked);
+                toast(res.action || '已处理');
+                m.close();
+                await load();
+              } catch (err) {
+                toast(err.message, 'error');
+              }
+              return false;
+            },
+          },
+        ],
+      });
+    }));
     box.querySelectorAll('[data-fim-whitelist]').forEach((b) => b.addEventListener('click', async () => {
       try {
         await api.securityWhitelist(b.dataset.fimWhitelist);
