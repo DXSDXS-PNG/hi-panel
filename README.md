@@ -48,7 +48,7 @@ curl -fsSL https://dl.hellopanel.dev/install.sh | bash
 1. 检查系统、内存（< 512MB 直接提示）、架构（x86_64 / aarch64）；
 2. 自动选择空闲端口，安装 Nginx（已有 Apache 时跳过）；
 3. 下载二进制到 `/usr/local/bin/hello-panel`，生成配置文件；
-4. 注册 systemd 服务并启动，输出访问地址与**初始密码**（首次登录必须修改）；
+4. 注册 systemd 服务并启动，输出面板地址、**10 位随机账号和密码**（首次登录需修改密码）；
 5. 安装证书续签定时器，日志写入 `/var/log/hello-panel-install.log`。
 
 离线 / 内网环境：

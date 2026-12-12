@@ -349,7 +349,7 @@ set -e
 [ -n "$INIT_JSON" ] || die "初始化没有返回结果，请查看日志"
 
 NEW_PASSWORD=""
-ADMIN_USER="admin"
+ADMIN_USER=""
 MUST_CHANGE="0"
 CREATED="0"
 if printf '%s' "$INIT_JSON" | grep -q '"password"'; then
@@ -360,6 +360,7 @@ if printf '%s' "$INIT_JSON" | grep -q '"username"'; then
 fi
 if printf '%s' "$INIT_JSON" | grep -q '"created":true'; then CREATED=1; fi
 if printf '%s' "$INIT_JSON" | grep -q '"must_change":true'; then MUST_CHANGE=1; fi
+[ -n "$ADMIN_USER" ] || die "初始化没有返回管理员账号，请查看日志"
 chmod 600 "$CONFIG"
 ok "配置：$CONFIG"
 if [ "$CREATED" -eq 1 ]; then ok "管理员账号：$ADMIN_USER（首次登录需修改密码）"; else ok "管理员账号已存在，未做修改"; fi
@@ -471,23 +472,29 @@ if [ -z "$PUBLIC_IP" ]; then
 fi
 [ -n "$PUBLIC_IP" ] || PUBLIC_IP="<服务器公网IP>"
 
+ACCESS_PATH="$(sed -n 's/.*"security_path"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$CONFIG" 2>/dev/null | head -n1)"
+ENTRY_URL="$SCHEME://$PUBLIC_IP:$PORT"
+if [ -n "$ACCESS_PATH" ]; then
+  ENTRY_URL="$ENTRY_URL/?access=$ACCESS_PATH"
+fi
+
 printf '\n%s==============================================%s\n' "$C_GREEN" "$C_RESET"
 printf '%s  %s 安装完成%s\n' "$C_BOLD" "$PANEL_NAME" "$C_RESET"
 printf '%s==============================================%s\n' "$C_GREEN" "$C_RESET"
-printf '  访问地址   %s://%s:%s\n' "$SCHEME" "$PUBLIC_IP" "$PORT"
-printf '  用户名     %s\n' "$ADMIN_USER"
+printf '  面板地址: %s\n' "$ENTRY_URL"
+printf '  面板账号: %s\n' "$ADMIN_USER"
 if [ "$CREATED" -eq 1 ] && [ -n "$NEW_PASSWORD" ]; then
-  printf '  初始密码   %s%s%s（首次登录必须修改）\n' "$C_YELLOW" "$NEW_PASSWORD" "$C_RESET"
+  printf '  面板密码: %s%s%s\n' "$C_YELLOW" "$NEW_PASSWORD" "$C_RESET"
 else
-  printf '  初始密码   沿用原有密码（未修改）\n'
+  printf '  面板密码: 沿用原有密码（升级未修改）\n'
 fi
-printf '  数据目录   %s\n' "$DATA_DIR"
-printf '  配置文件   %s\n' "$CONFIG"
-printf '  安装日志   %s\n' "$LOG_FILE"
+printf '  数据目录: %s\n' "$DATA_DIR"
+printf '  配置文件: %s\n' "$CONFIG"
+printf '  安装日志: %s\n' "$LOG_FILE"
 printf '\n  下一步：\n'
 printf '   1. 在云厂商控制台「安全组」放行 TCP %s 端口（否则外网打不开）\n' "$PORT"
 printf '   2. 浏览器打开上面的地址。自签证书会提示不安全，选择「继续访问」\n'
-printf '   3. 登录后先改密码，再到「网站」里创建第一个站点\n'
+printf '   3. 登录后到「网站」里创建第一个站点；建议尽快修改面板密码\n'
 printf '\n  升级：重新执行本脚本即可（保留数据与账号）\n'
 printf '  卸载：bash uninstall.sh（或curl 下载后执行）\n'
 printf '\n  提示：建议在安全组里把面板端口限制为仅你自己的 IP 可访问。\n'

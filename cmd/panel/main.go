@@ -255,8 +255,8 @@ func initCmd(args []string) {
 	cfgPath := fs.String("config", config.DefaultPath(), "配置文件路径")
 	listen := fs.String("listen", "", "监听地址，例如 0.0.0.0:8888")
 	dataDir := fs.String("data-dir", "", "数据目录")
-	username := fs.String("username", "admin", "管理员用户名")
-	password := fs.String("password", "", "管理员密码（留空自动生成）")
+	username := fs.String("username", "", "管理员用户名（留空自动生成 10 位随机账号）")
+	password := fs.String("password", "", "管理员密码（留空自动生成 10 位随机密码）")
 	platformURL := fs.String("platform-url", "", "平台地址（可选）")
 	token := fs.String("token", "", "平台激活 token（可选）")
 	asJSON := fs.Bool("json", false, "以 JSON 输出（供安装脚本解析）")
@@ -294,6 +294,9 @@ func initCmd(args []string) {
 		Username: *username, Listen: cfg.Listen, PanelName: cfg.PanelName,
 		ConfigPath: *cfgPath, DataDir: cfg.DataDir,
 	}
+	if strings.TrimSpace(out.Username) == "" {
+		out.Username = GenerateUsername(10)
+	}
 	err = st.Update(func(state *store.State) error {
 		if len(state.Users) > 0 {
 			out.Username = state.Users[0].Username
@@ -303,9 +306,9 @@ func initCmd(args []string) {
 		}
 		pw := *password
 		if pw == "" {
-			pw = GeneratePassword(20)
+			pw = GenerateLoginPassword(10, out.Username)
 		}
-		if err := auth.ValidatePassword(pw, *username); err != nil {
+		if err := auth.ValidatePassword(pw, out.Username); err != nil {
 			return err
 		}
 		hash, err := auth.HashPassword(pw)
@@ -313,7 +316,7 @@ func initCmd(args []string) {
 			return err
 		}
 		state.Users = append(state.Users, store.User{
-			ID: "u-" + randomHex(8), Username: *username, PwdHash: hash,
+			ID: "u-" + randomHex(8), Username: out.Username, PwdHash: hash,
 			Role: "admin", MustChange: true, CreatedAt: time.Now(),
 		})
 		out.Password = pw
@@ -354,6 +357,76 @@ func randomHex(n int) string {
 		return "unknown"
 	}
 	return s
+}
+
+// GenerateUsername 生成 10 位左右的随机账号，字母开头，只含字母和数字。
+func GenerateUsername(n int) string {
+	const lower = "abcdefghijkmnopqrstuvwxyz"
+	const chars = "abcdefghijkmnopqrstuvwxyz23456789"
+	const digits = "23456789"
+	for {
+		raw, err := util.RandomToken(n)
+		if err != nil {
+			return "hp" + strconv.FormatInt(time.Now().UnixNano(), 36)
+		}
+		out := make([]byte, n)
+		for i := 0; i < n; i++ {
+			out[i] = chars[int(raw[i])%len(chars)]
+		}
+		out[0] = lower[int(raw[0])%len(lower)]
+		out[1+int(raw[1])%(n-1)] = digits[int(raw[1])%len(digits)]
+		name := string(out)
+		if usernameReForInstall(name) {
+			return name
+		}
+	}
+}
+
+// GenerateLoginPassword 生成纯字母数字的随机密码，长度默认 10 位。
+func GenerateLoginPassword(n int, username string) string {
+	const letters = "abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ"
+	const digits = "23456789"
+	const chars = letters + digits
+	for {
+		raw, err := util.RandomToken(n)
+		if err != nil {
+			return "hp" + strconv.FormatInt(time.Now().UnixNano(), 36)
+		}
+		out := make([]byte, n)
+		for i := 0; i < n; i++ {
+			out[i] = chars[int(raw[i])%len(chars)]
+		}
+		letterPos := int(raw[1]) % n
+		digitPos := int(raw[2]) % n
+		if digitPos == letterPos {
+			digitPos = (digitPos + 1) % n
+		}
+		out[letterPos] = letters[int(raw[1])%len(letters)]
+		out[digitPos] = digits[int(raw[2])%len(digits)]
+		pw := string(out)
+		if strings.Contains(strings.ToLower(pw), strings.ToLower(username)) {
+			continue
+		}
+		if auth.ValidatePassword(pw, username) == nil {
+			return pw
+		}
+	}
+}
+
+func usernameReForInstall(name string) bool {
+	if len(name) < 3 || len(name) > 32 || name[0] < 'a' || name[0] > 'z' {
+		return false
+	}
+	hasDigit := false
+	for _, r := range name {
+		if r >= '0' && r <= '9' {
+			hasDigit = true
+		}
+		if !(r >= 'a' && r <= 'z') && !(r >= '0' && r <= '9') {
+			return false
+		}
+	}
+	return hasDigit
 }
 
 // GeneratePassword 生成易读的强随机密码（去掉 0O1lI 等易混淆字符）。
