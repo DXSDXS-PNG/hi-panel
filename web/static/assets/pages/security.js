@@ -309,6 +309,11 @@ export async function render(root, ctx) {
       <tbody>${filtered.slice(0, 60).map((ev) => {
         const [label, color] = sev[ev.severity] || sev.info;
         const canAct = ev.kind === 'file' && ev.path && !String(ev.title || '').includes('删除');
+        const source = ev.kind === 'login'
+          ? `登录${ev.ip ? ` · ${ev.ip}` : ''}`
+          : ev.kind === 'file'
+            ? `文件 · ${ev.ip ? `来源 IP ${ev.ip}` : '来源 IP 未知'}${ev.site && ev.site !== 'system' ? ` · ${ev.site}` : ''}`
+            : `系统${ev.site && ev.site !== 'system' ? ` · ${ev.site}` : ''}`;
         const aiAction = ev.handled
           ? badge('已处理', 'green')
           : ev.analyzed
@@ -322,7 +327,7 @@ export async function render(root, ctx) {
             <div class="tiny muted">${esc(ev.detail || '')}</div>
             ${ev.analysis ? `<div class="tiny" style="margin-top:6px;white-space:pre-line;color:var(--text-2)">${esc(ev.analysis)}</div>` : ''}
           </td>
-          <td class="hide-sm tiny muted">${esc(kind[ev.kind] || ev.kind || '')}${ev.site ? ` · ${esc(ev.site)}` : ''}${ev.ip ? ` · <span class="mono">${esc(ev.ip)}</span>` : ''}
+          <td class="hide-sm tiny muted">${esc(source)}
             <div class="actions" style="margin-top:6px;justify-content:flex-start;flex-wrap:wrap">
               ${aiAction}
               ${canAct ? `<button class="btn btn-ghost btn-sm" data-fim-whitelist="${esc(ev.path)}">加白</button><button class="btn btn-ghost btn-sm" data-fim-quarantine="${esc(ev.path)}">隔离</button>` : ''}
