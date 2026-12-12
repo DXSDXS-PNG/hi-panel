@@ -93,10 +93,10 @@ export async function render(root, ctx) {
               <input class="input mono" id="set-ai-base" placeholder="https://api.deepseek.com" /></label>
             <label class="field"><span class="label">模型</span>
               <input class="input mono" id="set-ai-model" placeholder="deepseek-chat" /></label>
-            <label class="field"><span class="label">服务器 IP（可选）</span>
-              <input class="input mono" id="set-ai-ip" placeholder="193.112.101.180" /></label>
-            <label class="field"><span class="label">登录账号（可选）</span>
-              <input class="input mono" id="set-ai-user" placeholder="root" /></label>
+            <label class="field"><span class="label">服务器 IP</span>
+              <input class="input mono" id="set-ai-ip" /></label>
+            <label class="field"><span class="label">登录账号</span>
+              <input class="input mono" id="set-ai-user" /></label>
             <label class="field"><span class="label">SSH 端口</span>
               <input class="input mono" id="set-ai-port" type="number" min="1" max="65535" value="22" /></label>
             <label class="field"><span class="label">SSH 密码（仅本地保存）</span>
@@ -104,7 +104,7 @@ export async function render(root, ctx) {
             <label class="field span-2"><span class="label">DeepSeek API Key</span>
               <input class="input mono" type="password" id="set-ai-key" placeholder="sk-..." autocomplete="off" /></label>
             <label class="checkbox span-2"><input type="checkbox" id="set-ai-enabled" /> 启用 AI 助手</label>
-            <div class="tiny muted span-2">SSH 密码仅保存在面板配置中，不会发送给 AI。</div>
+            <div class="tiny muted span-2">SSH 密码仅保存在面板本地，不会发送给 AI。</div>
             <div class="field span-2" style="display:flex;gap:8px;flex-wrap:wrap">
               <button class="btn btn-primary" id="ai-save">${icon('save', 15)} 保存 AI 设置</button>
               <button class="btn btn-ghost" id="ai-test">测试连接</button>
@@ -312,8 +312,8 @@ export async function render(root, ctx) {
   const aiKey = document.getElementById('set-ai-key');
   document.getElementById('set-ai-base').value = data.ai_base_url || 'https://api.deepseek.com';
   document.getElementById('set-ai-model').value = data.ai_model || 'deepseek-chat';
-  document.getElementById('set-ai-ip').value = data.ai_server_ip || '';
-  document.getElementById('set-ai-user').value = data.ai_server_user || '';
+  document.getElementById('set-ai-ip').value = '';
+  document.getElementById('set-ai-user').value = '';
   document.getElementById('set-ai-port').value = data.ai_ssh_port || 22;
   document.getElementById('set-ai-pass').placeholder = data.ai_server_password_set ? '已配置，留空不修改' : '留空不修改';
   document.getElementById('set-ai-enabled').checked = !!data.ai_enabled;
@@ -334,10 +334,13 @@ export async function render(root, ctx) {
       ai_base_url: document.getElementById('set-ai-base').value.trim(),
       ai_model: document.getElementById('set-ai-model').value.trim(),
       ai_server_ip: document.getElementById('set-ai-ip').value.trim(),
-      ai_server_user: document.getElementById('set-ai-user').value.trim(),
       ai_ssh_port: Number(document.getElementById('set-ai-port').value) || 22,
       ai_server_password: document.getElementById('set-ai-pass').value,
     };
+    const serverIP = document.getElementById('set-ai-ip').value.trim();
+    const serverUser = document.getElementById('set-ai-user').value.trim();
+    if (serverIP) payload.ai_server_ip = serverIP;
+    if (serverUser) payload.ai_server_user = serverUser;
     if (clear) payload.ai_clear_key = true;
     else payload.ai_api_key = aiKey.value.trim();
     await api.saveSettings(payload);
