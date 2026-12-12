@@ -52,7 +52,7 @@ export async function render(root, ctx) {
         <div id="backup-table"></div>
       </div>
       <div class="card">
-        <div class="card-head"><div><h3>文件完整性</h3></div><div class="actions"><button class="btn btn-ghost btn-sm" id="sec-pause">暂停 30 分钟</button><button class="btn btn-ghost btn-sm" id="sec-rescan">${icon('refresh', 14)} 立即扫描</button></div></div>
+        <div class="card-head"><div><h3>文件完整性</h3></div><div class="card-actions"><button class="btn btn-ghost btn-sm" id="sec-pause">暂停 30 分钟</button><button class="btn btn-ghost btn-sm" id="sec-rescan">${icon('refresh', 14)} 立即扫描</button></div></div>
         <div class="card-body" id="sec-fim"></div>
       </div>
       <div class="card">
@@ -190,17 +190,35 @@ export async function render(root, ctx) {
       return;
     }
     const body = document.createElement('div');
-    body.innerHTML = `<div class="grid" style="gap:8px">
-      ${sitesData.map((s) => {
+    body.innerHTML = `<div class="grid" style="gap:8px" id="backup-rows">
+      ${sitesData.map((s, i) => {
         const hasDB = !!(s.db_container && s.db_name);
-        return `<div class="backup-row">
+        return `<div class="backup-row" data-row="${i}">
           <label class="checkbox"><input type="checkbox" data-backup-site="${esc(s.domain)}" checked /> ${esc(s.domain)}</label>
           <label class="checkbox"><input type="checkbox" data-backup-files="${esc(s.domain)}" checked /> 文件</label>
           <label class="checkbox"><input type="checkbox" data-backup-db="${esc(s.domain)}" ${hasDB ? 'checked' : 'disabled'} /> 数据库</label>
         </div>`;
       }).join('')}
-      <div class="tiny muted">每个站点最多保留最近两份备份。</div>
-    </div>`;
+    </div>
+    <div class="pager" id="backup-pager" style="border:0;padding:6px 0 0"></div>
+    <div class="tiny muted">每个站点最多保留最近两份备份。</div>`;
+    const rows = [...body.querySelectorAll('.backup-row')];
+    const perPage = 5;
+    let page = 1;
+    const renderPage = () => {
+      const total = Math.max(1, Math.ceil(rows.length / perPage));
+      page = Math.min(Math.max(1, page), total);
+      rows.forEach((row, i) => {
+        row.hidden = i < (page - 1) * perPage || i >= page * perPage;
+      });
+      const pager = body.querySelector('#backup-pager');
+      pager.innerHTML = total > 1
+        ? `<button class="btn btn-ghost btn-sm" data-backup-prev ${page <= 1 ? 'disabled' : ''}>上一页</button><span>第 ${page} / ${total} 页</span><button class="btn btn-ghost btn-sm" data-backup-next ${page >= total ? 'disabled' : ''}>下一页</button>`
+        : '';
+      pager.querySelector('[data-backup-prev]')?.addEventListener('click', () => { page--; renderPage(); });
+      pager.querySelector('[data-backup-next]')?.addEventListener('click', () => { page++; renderPage(); });
+    };
+    renderPage();
     const m = modal({
       title: '创建站点备份',
       body,
