@@ -23,16 +23,16 @@
 
 ### 从 GitHub Releases 安装（推荐）
 
-> 把 `OWNER/REPO` 换成你的 GitHub 仓库；发布流程见 [GitHub 发布指南](docs/GitHub发布指南.md)。
+> 发布流程见 [GitHub 发布指南](docs/GitHub发布指南.md)。
 
 ```bash
-curl -fsSL https://github.com/OWNER/REPO/releases/latest/download/install.sh | bash
+curl -fsSL https://github.com/DXSDXS-PNG/hi-panel/releases/latest/download/install.sh | bash
 ```
 
 固定版本（生产环境推荐，避免 latest 漂移）：
 
 ```bash
-curl -fsSL https://github.com/OWNER/REPO/releases/download/v0.1.0/install.sh | bash
+curl -fsSL https://github.com/DXSDXS-PNG/hi-panel/releases/download/v0.1.0/install.sh | bash
 ```
 
 ### 自建下载源
@@ -67,7 +67,7 @@ bash install.sh --token <激活码> --platform https://panel.example.com
 卸载（网站文件永远保留）：
 
 ```bash
-curl -fsSL https://github.com/OWNER/REPO/releases/latest/download/uninstall.sh | bash -s -- --yes
+curl -fsSL https://github.com/DXSDXS-PNG/hi-panel/releases/latest/download/uninstall.sh | bash -s -- --yes
 ```
 
 更多内容见 [部署指南](docs/部署指南.md)。
