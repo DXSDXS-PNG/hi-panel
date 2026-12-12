@@ -54,11 +54,14 @@ type Platform struct {
 
 // AI 是 AI 助手接入配置；当前预留 DeepSeek（OpenAI 兼容接口）。
 type AI struct {
-	Enabled  bool   `json:"enabled"`
-	Provider string `json:"provider"`
-	BaseURL  string `json:"base_url"`
-	Model    string `json:"model"`
-	APIKey   string `json:"api_key"`
+	Enabled    bool   `json:"enabled"`
+	Provider   string `json:"provider"`
+	BaseURL    string `json:"base_url"`
+	Model      string `json:"model"`
+	APIKey     string `json:"api_key"`
+	ServerIP   string `json:"server_ip,omitempty"`
+	ServerUser string `json:"server_user,omitempty"`
+	SSHPort    int    `json:"ssh_port,omitempty"`
 }
 
 // Config 是面板的全部可配置项。
@@ -238,6 +241,9 @@ func (c *Config) normalize() {
 	}
 	if strings.TrimSpace(c.AI.Model) == "" {
 		c.AI.Model = "deepseek-chat"
+	}
+	if c.AI.SSHPort <= 0 || c.AI.SSHPort > 65535 {
+		c.AI.SSHPort = 22
 	}
 	switch c.TLS.Mode {
 	case "", "selfsigned", "file", "off":

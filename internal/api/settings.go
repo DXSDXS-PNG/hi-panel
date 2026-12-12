@@ -12,31 +12,34 @@ import (
 )
 
 type settingsView struct {
-	PanelName   string `json:"panel_name"`
-	Version     string `json:"version"`
-	Listen      string `json:"listen"`
-	DataDir     string `json:"data_dir"`
-	WebRoot     string `json:"web_root"`
-	MaxUploadMB int64  `json:"max_upload_mb"`
-	TLSMode     string `json:"tls_mode"`
-	Secure      bool   `json:"secure"`
-	AcmeEnabled bool   `json:"acme_enabled"`
-	AcmeEmail   string `json:"acme_email"`
-	AcmeCA      string `json:"acme_ca"`
-	AcmePath    string `json:"acme_path"`
-	PlatformURL string `json:"platform_url"`
-	PlatformTok string `json:"platform_token_masked"`
-	PlatformOn  bool   `json:"platform_bound"`
-	NginxOn     bool   `json:"nginx_enabled"`
-	SessionHour int    `json:"session_hours"`
-	InstalledAt string `json:"installed_at"`
-	ServerTime  string `json:"server_time"`
-	AIEnabled   bool   `json:"ai_enabled"`
-	AIProvider  string `json:"ai_provider"`
-	AIBaseURL   string `json:"ai_base_url"`
-	AIModel     string `json:"ai_model"`
-	AIKeyMasked string `json:"ai_api_key_masked"`
-	AIHasKey    bool   `json:"ai_has_key"`
+	PanelName    string `json:"panel_name"`
+	Version      string `json:"version"`
+	Listen       string `json:"listen"`
+	DataDir      string `json:"data_dir"`
+	WebRoot      string `json:"web_root"`
+	MaxUploadMB  int64  `json:"max_upload_mb"`
+	TLSMode      string `json:"tls_mode"`
+	Secure       bool   `json:"secure"`
+	AcmeEnabled  bool   `json:"acme_enabled"`
+	AcmeEmail    string `json:"acme_email"`
+	AcmeCA       string `json:"acme_ca"`
+	AcmePath     string `json:"acme_path"`
+	PlatformURL  string `json:"platform_url"`
+	PlatformTok  string `json:"platform_token_masked"`
+	PlatformOn   bool   `json:"platform_bound"`
+	NginxOn      bool   `json:"nginx_enabled"`
+	SessionHour  int    `json:"session_hours"`
+	InstalledAt  string `json:"installed_at"`
+	ServerTime   string `json:"server_time"`
+	AIEnabled    bool   `json:"ai_enabled"`
+	AIProvider   string `json:"ai_provider"`
+	AIBaseURL    string `json:"ai_base_url"`
+	AIModel      string `json:"ai_model"`
+	AIKeyMasked  string `json:"ai_api_key_masked"`
+	AIHasKey     bool   `json:"ai_has_key"`
+	AIServerIP   string `json:"ai_server_ip"`
+	AIServerUser string `json:"ai_server_user"`
+	AISSHPort    int    `json:"ai_ssh_port"`
 }
 
 func (s *Server) handleSettingsGet(w http.ResponseWriter, r *http.Request) {
@@ -60,6 +63,7 @@ func (s *Server) handleSettingsGet(w http.ResponseWriter, r *http.Request) {
 		InstalledAt: installed, ServerTime: time.Now().Format(time.RFC3339),
 		AIEnabled: s.Cfg.AI.Enabled, AIProvider: s.Cfg.AI.Provider, AIBaseURL: s.Cfg.AI.BaseURL,
 		AIModel: s.Cfg.AI.Model, AIKeyMasked: util.Mask(s.Cfg.AI.APIKey), AIHasKey: s.Cfg.AI.APIKey != "",
+		AIServerIP: s.Cfg.AI.ServerIP, AIServerUser: s.Cfg.AI.ServerUser, AISSHPort: s.Cfg.AI.SSHPort,
 	}
 	ok(w, v)
 }
@@ -75,6 +79,9 @@ type settingsReq struct {
 	AIModel       *string `json:"ai_model"`
 	AIKey         *string `json:"ai_api_key"`
 	AIClearKey    bool    `json:"ai_clear_key"`
+	AIServerIP    *string `json:"ai_server_ip"`
+	AIServerUser  *string `json:"ai_server_user"`
+	AISSHPort     *int    `json:"ai_ssh_port"`
 }
 
 func (s *Server) handleSettingsSave(w http.ResponseWriter, r *http.Request) {
@@ -162,6 +169,19 @@ func (s *Server) handleSettingsSave(w http.ResponseWriter, r *http.Request) {
 		if key != "" && !strings.Contains(key, "***") {
 			s.Cfg.AI.APIKey = key
 		}
+	}
+	if req.AIServerIP != nil {
+		s.Cfg.AI.ServerIP = strings.TrimSpace(*req.AIServerIP)
+	}
+	if req.AIServerUser != nil {
+		s.Cfg.AI.ServerUser = strings.TrimSpace(*req.AIServerUser)
+	}
+	if req.AISSHPort != nil {
+		port := *req.AISSHPort
+		if port <= 0 || port > 65535 {
+			port = 22
+		}
+		s.Cfg.AI.SSHPort = port
 	}
 	if err := s.Cfg.Save(s.CfgPath); err != nil {
 		fail(w, http.StatusInternalServerError, CodeInternal, "保存配置失败："+err.Error())

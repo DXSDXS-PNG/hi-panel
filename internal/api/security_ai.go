@@ -38,9 +38,14 @@ func (s *Server) handleSecurityAnalyze(w http.ResponseWriter, r *http.Request) {
 	}
 	prompt := fmt.Sprintf("安全事件：类型=%s，级别=%s，标题=%s，详情=%s，站点=%s，路径=%s，账号=%s，IP=%s。",
 		ev.Kind, ev.Severity, ev.Title, ev.Detail, ev.Site, ev.Path, ev.User, ev.IP)
+	serverContext := ""
+	if cfg.ServerIP != "" || cfg.ServerUser != "" {
+		serverContext = fmt.Sprintf("\n服务器标识：IP=%s，SSH端口=%d，账号=%s（不要索要或推测密码）。",
+			cfg.ServerIP, cfg.SSHPort, cfg.ServerUser)
+	}
 	userPrompt := "请判断这条服务器安全事件是否更像外部入侵，而不是正常运维或面板操作。只返回 JSON：" +
 		`{"intrusion":true或false,"severity":"提示|警告|高危","reason":"简短原因","recommendation":"处置建议"}` +
-		"\n事件：" + prompt
+		"\n事件：" + prompt + serverContext
 	body, _ := json.Marshal(map[string]any{
 		"model": cfg.Model,
 		"messages": []map[string]string{
