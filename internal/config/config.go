@@ -73,6 +73,7 @@ type Config struct {
 	SessionHours   int            `json:"session_hours"`
 	IdleMinutes    int            `json:"idle_minutes,omitempty"`
 	BackupTime     string         `json:"backup_time,omitempty"`
+	BackupDisabled bool           `json:"backup_disabled,omitempty"`
 	AllowedIPs     []string       `json:"allowed_ips,omitempty"`
 	SecurityPath   string         `json:"security_path,omitempty"`
 	TrustedProxies []string       `json:"trusted_proxies,omitempty"`

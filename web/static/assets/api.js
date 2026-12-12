@@ -162,7 +162,7 @@ export const api = {
   createBackup: (data) => request('/api/backups/create', { method: 'POST', body: data }),
   deleteBackup: (id) => request('/api/backups/delete', { method: 'POST', body: { id } }),
   restoreBackup: (id, confirm) => request('/api/backups/restore', { method: 'POST', body: { id, confirm } }),
-  saveBackupTime: (time) => request('/api/backups/settings', { method: 'POST', body: { time } }),
+  saveBackupTime: (time, enabled) => request('/api/backups/settings', { method: 'POST', body: { time, enabled } }),
 
   apps: () => request('/api/apps'),
   activeTasks: () => request('/api/apps/active'),

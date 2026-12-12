@@ -17,7 +17,7 @@ func (s *Server) handleBackupList(w http.ResponseWriter, r *http.Request) {
 		return nil
 	})
 	sort.Slice(items, func(i, j int) bool { return items[i].CreatedAt.After(items[j].CreatedAt) })
-	ok(w, map[string]any{"backups": items, "time": s.Cfg.BackupTime})
+	ok(w, map[string]any{"backups": items, "time": s.Cfg.BackupTime, "enabled": !s.Cfg.BackupDisabled})
 }
 
 type backupSiteReq struct {
@@ -92,11 +92,15 @@ type backupDeleteReq struct {
 
 func (s *Server) handleBackupSettings(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		Time string `json:"time"`
+		Time    string `json:"time"`
+		Enabled *bool  `json:"enabled"`
 	}
 	if err := decodeJSON(w, r, &req); err != nil {
 		failErr(w, http.StatusBadRequest, err)
 		return
+	}
+	if req.Enabled != nil {
+		s.Cfg.BackupDisabled = !*req.Enabled
 	}
 	t, err := time.Parse("15:04", strings.TrimSpace(req.Time))
 	if err != nil {
@@ -110,7 +114,7 @@ func (s *Server) handleBackupSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	cur := s.current(r)
 	s.auditWrite(cur.user.Username, "backup_schedule", s.Cfg.BackupTime, r, nil)
-	okMsg(w, "备份时间已更新", map[string]any{"time": s.Cfg.BackupTime})
+	okMsg(w, "备份时间已更新", map[string]any{"time": s.Cfg.BackupTime, "enabled": !s.Cfg.BackupDisabled})
 }
 func (s *Server) handleBackupDelete(w http.ResponseWriter, r *http.Request) {
 	var req backupDeleteReq
@@ -237,6 +241,9 @@ func (s *Server) backupJanitor(ctx context.Context) {
 }
 
 func (s *Server) runDailyBackups(ctx context.Context) {
+	if s.Cfg.BackupDisabled {
+		return
+	}
 	now := time.Now()
 	parsed, err := time.Parse("15:04", strings.TrimSpace(s.Cfg.BackupTime))
 	if err != nil {

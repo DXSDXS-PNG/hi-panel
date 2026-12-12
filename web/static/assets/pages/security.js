@@ -45,9 +45,10 @@ export async function render(root, ctx) {
         <div class="card-head">
           <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
             <h3>站点备份</h3>
+            <label class="checkbox"><input type="checkbox" id="backup-enabled" checked /> 自动备份</label>
             <span class="tiny muted">每天</span>
             <input class="input" type="time" id="backup-time" style="width:120px;height:30px" />
-            <button class="btn btn-ghost btn-sm" id="backup-time-save">保存时间</button>
+            <button class="btn btn-ghost btn-sm" id="backup-time-save">保存</button>
           </div>
           <button class="btn btn-primary btn-sm" id="backup-create">${icon('download', 14)} 立即备份</button>
         </div>
@@ -83,9 +84,13 @@ export async function render(root, ctx) {
   document.getElementById('backup-create').addEventListener('click', openBackupModal);
   document.getElementById('backup-time-save').addEventListener('click', async () => {
     try {
-      const res = await api.saveBackupTime(document.getElementById('backup-time').value);
+      const res = await api.saveBackupTime(
+        document.getElementById('backup-time').value,
+        document.getElementById('backup-enabled').checked,
+      );
       document.getElementById('backup-time').value = res.time;
-      toast(`每天 ${res.time} 自动备份`);
+      document.getElementById('backup-enabled').checked = res.enabled;
+      toast(res.enabled ? `每天 ${res.time} 自动备份` : '自动备份已关闭');
     } catch (err) {
       toast(err.message, 'error');
     }
@@ -128,6 +133,7 @@ export async function render(root, ctx) {
       sitesData = siteRes.sites || [];
       backupsData = backupRes.backups || [];
       document.getElementById('backup-time').value = backupRes.time || '03:45';
+      document.getElementById('backup-enabled').checked = backupRes.enabled !== false;
       renderAccess(security);
       renderBackups();
       renderFIM(secNews.status || {});
