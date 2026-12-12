@@ -1,12 +1,13 @@
 // 网页终端：轻量终端的控制台渲染 + WebSocket 连接本机 shell
 
 import { api } from '../api.js';
-import { esc, icon, toast, badge } from '../ui.js';
+import { esc, icon, toast, badge, dropdown, confirmDialog } from '../ui.js';
 
 export async function render(root, ctx) {
   root.innerHTML = `
     <div class="page">
       <div class="page-actions">
+        <button class="btn btn-ghost" id="term-quick">${icon('terminal', 15)} 快捷命令</button>
         <button class="btn btn-ghost" id="term-reconnect">${icon('refresh', 15)} 重新连接</button>
         <button class="btn btn-ghost" id="term-clear">${icon('trash', 15)} 清屏</button>
       </div>
@@ -145,6 +146,46 @@ export async function render(root, ctx) {
   document.getElementById('term-clear').addEventListener('click', () => {
     term.reset();
     term.focus();
+  });
+
+  const runQuick = (cmd) => {
+    if (!ws || ws.readyState !== WebSocket.OPEN) {
+      toast('终端还未连接，请先重新连接', 'warn');
+      return;
+    }
+    sendInput(cmd + '\r');
+    term.focus();
+  };
+  const runCleanup = async (title, message, cmd) => {
+    const ok = await confirmDialog({
+      title,
+      message,
+      confirmText: '执行清理',
+      danger: true,
+    });
+    if (ok) runQuick(cmd);
+  };
+  document.getElementById('term-quick').addEventListener('click', (e) => {
+    dropdown(e.currentTarget, [
+      { label: '磁盘占用', icon: 'disk', onClick: () => runQuick('df -h') },
+      { label: '目录占用', icon: 'folder', onClick: () => runQuick('du -sh /var/log /tmp /var/cache /var/lib/docker 2>/dev/null | sort -h') },
+      { label: '内存与负载', icon: 'activity', onClick: () => runQuick('free -h; uptime') },
+      { label: '系统日志占用', icon: 'file-text', onClick: () => runQuick('journalctl --disk-usage') },
+      { label: 'Docker 磁盘占用', icon: 'box', onClick: () => runQuick('docker system df') },
+      { sep: true },
+      {
+        label: '清理包缓存', icon: 'trash', danger: true,
+        onClick: () => runCleanup('清理包缓存', '将清理 apt / dnf / yum 的软件包缓存，不会删除已安装软件。', 'if command -v apt-get >/dev/null 2>&1; then apt-get clean; elif command -v dnf >/dev/null 2>&1; then dnf clean all; elif command -v yum >/dev/null 2>&1; then yum clean all; else echo "未找到包管理器"; fi'),
+      },
+      {
+        label: '清理 7 天前日志', icon: 'file-text', danger: true,
+        onClick: () => runCleanup('清理系统日志', '将清理 7 天前的 systemd journal 日志，不影响应用日志文件。', 'journalctl --vacuum-time=7d'),
+      },
+      {
+        label: '清理未使用镜像', icon: 'box', danger: true,
+        onClick: () => runCleanup('清理 Docker 镜像', '将删除没有被任何容器使用的 Docker 镜像，正在运行的容器不受影响。', 'docker image prune -f'),
+      },
+    ]);
   });
 
   hidden.addEventListener('input', () => {
