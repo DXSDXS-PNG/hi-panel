@@ -99,10 +99,12 @@ export async function render(root, ctx) {
               <input class="input mono" id="set-ai-user" placeholder="root" /></label>
             <label class="field"><span class="label">SSH 端口</span>
               <input class="input mono" id="set-ai-port" type="number" min="1" max="65535" value="22" /></label>
+            <label class="field"><span class="label">SSH 密码（仅本地保存）</span>
+              <input class="input mono" type="password" id="set-ai-pass" placeholder="留空不修改" autocomplete="new-password" /></label>
             <label class="field span-2"><span class="label">DeepSeek API Key</span>
               <input class="input mono" type="password" id="set-ai-key" placeholder="sk-..." autocomplete="off" /></label>
             <label class="checkbox span-2"><input type="checkbox" id="set-ai-enabled" /> 启用 AI 助手</label>
-            <div class="tiny muted span-2">服务器密码不会发送给 AI，请勿在此填写密码。</div>
+            <div class="tiny muted span-2">SSH 密码仅保存在面板配置中，不会发送给 AI。</div>
             <div class="field span-2" style="display:flex;gap:8px;flex-wrap:wrap">
               <button class="btn btn-primary" id="ai-save">${icon('save', 15)} 保存 AI 设置</button>
               <button class="btn btn-ghost" id="ai-test">测试连接</button>
@@ -313,6 +315,7 @@ export async function render(root, ctx) {
   document.getElementById('set-ai-ip').value = data.ai_server_ip || '';
   document.getElementById('set-ai-user').value = data.ai_server_user || '';
   document.getElementById('set-ai-port').value = data.ai_ssh_port || 22;
+  document.getElementById('set-ai-pass').placeholder = data.ai_server_password_set ? '已配置，留空不修改' : '留空不修改';
   document.getElementById('set-ai-enabled').checked = !!data.ai_enabled;
   let aiHasKey = !!data.ai_has_key;
   aiKey.value = aiHasKey ? (data.ai_api_key_masked || '') : '';
@@ -333,6 +336,7 @@ export async function render(root, ctx) {
       ai_server_ip: document.getElementById('set-ai-ip').value.trim(),
       ai_server_user: document.getElementById('set-ai-user').value.trim(),
       ai_ssh_port: Number(document.getElementById('set-ai-port').value) || 22,
+      ai_server_password: document.getElementById('set-ai-pass').value,
     };
     if (clear) payload.ai_clear_key = true;
     else payload.ai_api_key = aiKey.value.trim();

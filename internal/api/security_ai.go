@@ -40,8 +40,12 @@ func (s *Server) handleSecurityAnalyze(w http.ResponseWriter, r *http.Request) {
 		ev.Kind, ev.Severity, ev.Title, ev.Detail, ev.Site, ev.Path, ev.User, ev.IP)
 	serverContext := ""
 	if cfg.ServerIP != "" || cfg.ServerUser != "" {
-		serverContext = fmt.Sprintf("\n服务器标识：IP=%s，SSH端口=%d，账号=%s（不要索要或推测密码）。",
-			cfg.ServerIP, cfg.SSHPort, cfg.ServerUser)
+		credential := "未配置"
+		if cfg.ServerPassword != "" {
+			credential = "已配置（不会发送密码内容）"
+		}
+		serverContext = fmt.Sprintf("\n服务器标识：IP=%s，SSH端口=%d，账号=%s，SSH密码=%s。",
+			cfg.ServerIP, cfg.SSHPort, cfg.ServerUser, credential)
 	}
 	userPrompt := "请判断这条服务器安全事件是否更像外部入侵，而不是正常运维或面板操作。只返回 JSON：" +
 		`{"intrusion":true或false,"severity":"提示|警告|高危","reason":"简短原因","recommendation":"处置建议"}` +
