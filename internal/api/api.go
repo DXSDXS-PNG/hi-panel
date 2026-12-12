@@ -98,6 +98,7 @@ func (s *Server) Start(ctx context.Context) {
 	s.bgCtx = ctx
 	s.Sys.Start()
 	go s.certJanitor(ctx)
+	go s.backupJanitor(ctx)
 	s.Sec.Start(ctx, s.securityRoots)
 	if strings.TrimSpace(s.Cfg.Platform.URL) != "" && strings.TrimSpace(s.Cfg.Platform.Token) != "" {
 		s.startPlatformHeartbeat()

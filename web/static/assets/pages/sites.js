@@ -297,6 +297,9 @@ export async function render(root, ctx) {
           <label class="field"><span class="label">数据库名（可选）</span>
             <input class="input mono" id="f-db-name" placeholder="wordpress" value="${esc(site?.db_name || '')}" />
           </label>
+          <label class="field span-2"><span class="label">备份排除规则（按行填写，支持 * 通配）</span>
+            <textarea class="textarea mono" id="f-backup-excludes" style="min-height:70px" placeholder="*.log&#10;runtime/cache">${esc((site?.backup_excludes || []).join('\n'))}</textarea>
+          </label>
           <label class="field"><span class="label">备注（可选）</span>
             <input class="input" id="f-remark" placeholder="例如：公司官网" value="${esc(site?.remark || '')}" />
           </label>
@@ -484,6 +487,7 @@ export async function render(root, ctx) {
                 : body.querySelector('#f-proxy').value.trim(),
               db_container: body.querySelector('#f-db-container').value.trim(),
               db_name: body.querySelector('#f-db-name').value.trim(),
+              backup_excludes: body.querySelector('#f-backup-excludes').value.split(/[\n,，]+/).map((s) => s.trim()).filter(Boolean),
               php_version: body.querySelector('#f-php')?.value || '',
               template: templateSel.value,
               rewrite: typeSel.value === 'proxy' || APP_TYPES.includes(typeSel.value) ? '' : rewriteInput.value.trim(),

@@ -51,25 +51,26 @@ type Session struct {
 
 // Site 一个 Nginx 站点。
 type Site struct {
-	ID          string    `json:"id"`
-	Domain      string    `json:"domain"`
-	Domains     []string  `json:"domains,omitempty"` // 主域名 + 附加域名
-	RootPath    string    `json:"root_path"`
-	ConfPath    string    `json:"conf_path"`
-	Type        string    `json:"type"` // static | php | proxy
-	ProxyTo     string    `json:"proxy_to,omitempty"`
-	PHPVersion  string    `json:"php_version,omitempty"`
-	PHPAddr     string    `json:"php_addr,omitempty"` // 例如 127.0.0.1:9001（Docker PHP-FPM）
-	DBContainer string    `json:"db_container,omitempty"`
-	DBName      string    `json:"db_name,omitempty"`
-	Template    string    `json:"template,omitempty"` // wordpress | thinkphp | laravel | custom ...
-	Rewrite     string    `json:"rewrite,omitempty"`  // location / 内的伪静态规则（覆盖模板）
-	Custom      string    `json:"custom,omitempty"`   // 用户自定义 Nginx 指令
-	SSL         bool      `json:"ssl"`
-	Enabled     bool      `json:"enabled"`
-	Imported    bool      `json:"imported,omitempty"` // 从已有 Nginx 配置导入，只读，面板不改写原文件
-	Remark      string    `json:"remark,omitempty"`
-	CreatedAt   time.Time `json:"created_at"`
+	ID             string    `json:"id"`
+	Domain         string    `json:"domain"`
+	Domains        []string  `json:"domains,omitempty"` // 主域名 + 附加域名
+	RootPath       string    `json:"root_path"`
+	ConfPath       string    `json:"conf_path"`
+	Type           string    `json:"type"` // static | php | proxy
+	ProxyTo        string    `json:"proxy_to,omitempty"`
+	PHPVersion     string    `json:"php_version,omitempty"`
+	PHPAddr        string    `json:"php_addr,omitempty"` // 例如 127.0.0.1:9001（Docker PHP-FPM）
+	DBContainer    string    `json:"db_container,omitempty"`
+	DBName         string    `json:"db_name,omitempty"`
+	BackupExcludes []string  `json:"backup_excludes,omitempty"`
+	Template       string    `json:"template,omitempty"` // wordpress | thinkphp | laravel | custom ...
+	Rewrite        string    `json:"rewrite,omitempty"`  // location / 内的伪静态规则（覆盖模板）
+	Custom         string    `json:"custom,omitempty"`   // 用户自定义 Nginx 指令
+	SSL            bool      `json:"ssl"`
+	Enabled        bool      `json:"enabled"`
+	Imported       bool      `json:"imported,omitempty"` // 从已有 Nginx 配置导入，只读，面板不改写原文件
+	Remark         string    `json:"remark,omitempty"`
+	CreatedAt      time.Time `json:"created_at"`
 }
 
 // Cert 一张已申请的证书及其续签状态。

@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -57,7 +58,7 @@ func (m *Manager) Create(ctx context.Context, site store.Site, includeFiles, inc
 	}
 	if includeFiles {
 		filesPath := filepath.Join(dir, "files.tar.gz")
-		if err := archiveSite(site.RootPath, filesPath); err != nil {
+		if err := archiveSite(site.RootPath, filesPath, site.BackupExcludes); err != nil {
 			_ = os.RemoveAll(dir)
 			return store.Backup{}, fmt.Errorf("打包网站文件失败：%w", err)
 		}
@@ -101,6 +102,11 @@ func (m *Manager) Delete(b store.Backup) error {
 func (m *Manager) Restore(ctx context.Context, b store.Backup, site store.Site) error {
 	files := filepath.Join(b.Path, "files.tar.gz")
 	if b.IncludeFiles {
+		if b.SHA256 != "" {
+			if sum, err := fileSHA(files); err != nil || sum != b.SHA256 {
+				return errors.New("备份文件校验失败，可能已损坏")
+			}
+		}
 		if err := extractSite(site.RootPath, files); err != nil {
 			return fmt.Errorf("恢复文件失败：%w", err)
 		}
@@ -137,7 +143,7 @@ func (m *Manager) Cleanup(ctx context.Context, backups []store.Backup) []store.B
 	return keep
 }
 
-func archiveSite(root, dest string) error {
+func archiveSite(root, dest string, excludes []string) error {
 	root = filepath.Clean(root)
 	st, err := os.Stat(root)
 	if err != nil || !st.IsDir() {
@@ -168,6 +174,9 @@ func archiveSite(root, dest string) error {
 			if name == ".git" || name == "node_modules" || name == "vendor" || name == "cache" || name == "logs" {
 				return filepath.SkipDir
 			}
+			return nil
+		}
+		if excluded(rel, excludes) {
 			return nil
 		}
 		info, err := d.Info()
@@ -326,6 +335,29 @@ func fileSHA(path string) (string, error) {
 		return "", err
 	}
 	return hex.EncodeToString(h.Sum(nil)), nil
+}
+
+func excluded(rel string, patterns []string) bool {
+	rel = filepath.ToSlash(rel)
+	base := path.Base(rel)
+	for _, p := range patterns {
+		p = strings.TrimSpace(filepath.ToSlash(p))
+		if p == "" {
+			continue
+		}
+		if strings.HasPrefix(rel, strings.TrimSuffix(p, "/")+"/") || rel == strings.TrimSuffix(p, "/") {
+			return true
+		}
+		if ok, _ := path.Match(p, rel); ok {
+			return true
+		}
+		if !strings.Contains(p, "/") {
+			if ok, _ := path.Match(p, base); ok {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func sanitize(s string) string {

@@ -13,26 +13,27 @@ import (
 )
 
 type siteView struct {
-	Domain       string   `json:"domain"`
-	Domains      []string `json:"domains,omitempty"`
-	RootPath     string   `json:"root_path"`
-	Type         string   `json:"type"`
-	ProxyTo      string   `json:"proxy_to,omitempty"`
-	PHPVersion   string   `json:"php_version,omitempty"`
-	PHPAddr      string   `json:"php_addr,omitempty"`
-	DBContainer  string   `json:"db_container,omitempty"`
-	DBName       string   `json:"db_name,omitempty"`
-	Template     string   `json:"template,omitempty"`
-	Rewrite      string   `json:"rewrite,omitempty"`
-	Custom       string   `json:"custom,omitempty"`
-	Remark       string   `json:"remark,omitempty"`
-	SSL          bool     `json:"ssl"`
-	Enabled      bool     `json:"enabled"`
-	ConfigExists bool     `json:"config_exists"`
-	EnabledNow   bool     `json:"enabled_now"`
-	ConfPath     string   `json:"conf_path"`
-	CertDays     int      `json:"cert_days,omitempty"`
-	CreatedAt    string   `json:"created_at"`
+	Domain         string   `json:"domain"`
+	Domains        []string `json:"domains,omitempty"`
+	RootPath       string   `json:"root_path"`
+	Type           string   `json:"type"`
+	ProxyTo        string   `json:"proxy_to,omitempty"`
+	PHPVersion     string   `json:"php_version,omitempty"`
+	PHPAddr        string   `json:"php_addr,omitempty"`
+	DBContainer    string   `json:"db_container,omitempty"`
+	DBName         string   `json:"db_name,omitempty"`
+	BackupExcludes []string `json:"backup_excludes,omitempty"`
+	Template       string   `json:"template,omitempty"`
+	Rewrite        string   `json:"rewrite,omitempty"`
+	Custom         string   `json:"custom,omitempty"`
+	Remark         string   `json:"remark,omitempty"`
+	SSL            bool     `json:"ssl"`
+	Enabled        bool     `json:"enabled"`
+	ConfigExists   bool     `json:"config_exists"`
+	EnabledNow     bool     `json:"enabled_now"`
+	ConfPath       string   `json:"conf_path"`
+	CertDays       int      `json:"cert_days,omitempty"`
+	CreatedAt      string   `json:"created_at"`
 }
 
 func (s *Server) siteViews(st *store.State) []siteView {
@@ -42,7 +43,7 @@ func (s *Server) siteViews(st *store.State) []siteView {
 			Domain: site.Domain, Domains: store.SiteDomains(&site),
 			RootPath: site.RootPath, Type: site.Type,
 			ProxyTo: site.ProxyTo, PHPVersion: site.PHPVersion, PHPAddr: site.PHPAddr, Template: site.Template,
-			DBContainer: site.DBContainer, DBName: site.DBName,
+			DBContainer: site.DBContainer, DBName: site.DBName, BackupExcludes: site.BackupExcludes,
 			Rewrite: site.Rewrite, Custom: site.Custom, Remark: site.Remark, SSL: site.SSL, Enabled: site.Enabled,
 			ConfPath: s.Sites.ConfPath(site.Domain), CreatedAt: site.CreatedAt.Format(time.RFC3339),
 			CertDays: -1,
@@ -77,20 +78,21 @@ func (s *Server) handleSiteList(w http.ResponseWriter, r *http.Request) {
 }
 
 type siteReq struct {
-	Domain      string   `json:"domain"`
-	Domains     []string `json:"domains"`
-	RootPath    string   `json:"root_path"`
-	Type        string   `json:"type"`
-	ProxyTo     string   `json:"proxy_to"`
-	PHPVersion  string   `json:"php_version"`
-	PHPAddr     string   `json:"php_addr"`
-	DBContainer string   `json:"db_container"`
-	DBName      string   `json:"db_name"`
-	Template    string   `json:"template"`
-	Rewrite     string   `json:"rewrite"`
-	Custom      string   `json:"custom"`
-	Remark      string   `json:"remark"`
-	SSL         bool     `json:"ssl"`
+	Domain         string   `json:"domain"`
+	Domains        []string `json:"domains"`
+	RootPath       string   `json:"root_path"`
+	Type           string   `json:"type"`
+	ProxyTo        string   `json:"proxy_to"`
+	PHPVersion     string   `json:"php_version"`
+	PHPAddr        string   `json:"php_addr"`
+	DBContainer    string   `json:"db_container"`
+	DBName         string   `json:"db_name"`
+	BackupExcludes []string `json:"backup_excludes"`
+	Template       string   `json:"template"`
+	Rewrite        string   `json:"rewrite"`
+	Custom         string   `json:"custom"`
+	Remark         string   `json:"remark"`
+	SSL            bool     `json:"ssl"`
 }
 
 func (req siteReq) params(ssl bool, certPath, keyPath string) sites.Params {
@@ -100,6 +102,20 @@ func (req siteReq) params(ssl bool, certPath, keyPath string) sites.Params {
 		Rewrite: req.Rewrite, Custom: req.Custom, Remark: req.Remark, SSL: ssl,
 		CertPath: certPath, KeyPath: keyPath,
 	}
+}
+
+func cleanList(items []string) []string {
+	seen := map[string]bool{}
+	out := make([]string, 0, len(items))
+	for _, item := range items {
+		item = strings.TrimSpace(item)
+		if item == "" || seen[item] {
+			continue
+		}
+		seen[item] = true
+		out = append(out, item)
+	}
+	return out
 }
 
 // normalizeSiteDomains 返回主域名 + 去重后的附加域名；未填写附加域名时默认带 www。
@@ -190,7 +206,8 @@ func (s *Server) handleSiteCreate(w http.ResponseWriter, r *http.Request) {
 		ID: randID(), Domain: req.Domain, Domains: domains, RootPath: req.RootPath, ConfPath: confPath,
 		Type: req.Type, ProxyTo: req.ProxyTo, PHPVersion: req.PHPVersion, PHPAddr: req.PHPAddr,
 		DBContainer: strings.TrimSpace(req.DBContainer), DBName: strings.TrimSpace(req.DBName),
-		Template: req.Template, Rewrite: req.Rewrite, Custom: req.Custom, Remark: req.Remark,
+		BackupExcludes: cleanList(req.BackupExcludes),
+		Template:       req.Template, Rewrite: req.Rewrite, Custom: req.Custom, Remark: req.Remark,
 		SSL: false, Enabled: true, CreatedAt: time.Now(),
 	}
 	_ = s.Store.Update(func(st *store.State) error {
@@ -298,6 +315,7 @@ func (s *Server) handleSiteUpdate(w http.ResponseWriter, r *http.Request) {
 			v.PHPAddr = req.PHPAddr
 			v.DBContainer = strings.TrimSpace(req.DBContainer)
 			v.DBName = strings.TrimSpace(req.DBName)
+			v.BackupExcludes = cleanList(req.BackupExcludes)
 			v.Template = req.Template
 			v.Rewrite = req.Rewrite
 			v.Custom = req.Custom

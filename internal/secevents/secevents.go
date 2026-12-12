@@ -362,6 +362,7 @@ func (m *Manager) Start(ctx context.Context, roots func() []Root) {
 		case <-time.After(10 * time.Second):
 		}
 		_, _ = m.Scan(context.Background())
+		go startFIMWatcher(ctx, m.roots, func(ctx context.Context) { _, _ = m.Scan(ctx) })
 		t := time.NewTicker(60 * time.Second)
 		defer t.Stop()
 		for {

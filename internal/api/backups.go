@@ -1,9 +1,11 @@
 package api
 
 import (
+	"context"
 	"net/http"
 	"sort"
 	"strings"
+	"time"
 
 	"hellopanel/internal/store"
 )
@@ -180,4 +182,70 @@ func (s *Server) handleBackupRestore(w http.ResponseWriter, r *http.Request) {
 	})
 	s.auditWrite(cur.user.Username, "backup_restore", backup.Domain, r, nil)
 	okMsg(w, "恢复完成", map[string]any{"pre_restore": pre})
+}
+
+// backupJanitor 每天 03:45 后补做一次站点文件备份；已有当天 daily 备份则跳过。
+func (s *Server) backupJanitor(ctx context.Context) {
+	go func() {
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(2 * time.Minute):
+		}
+		s.runDailyBackups(ctx)
+		t := time.NewTicker(30 * time.Minute)
+		defer t.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-t.C:
+				s.runDailyBackups(ctx)
+			}
+		}
+	}()
+}
+
+func (s *Server) runDailyBackups(ctx context.Context) {
+	now := time.Now()
+	if now.Hour() < 3 || (now.Hour() == 3 && now.Minute() < 45) {
+		return
+	}
+	today := now.Format("2006-01-02")
+	var sites []store.Site
+	_ = s.Store.View(func(st *store.State) error {
+		for _, site := range st.Sites {
+			done := false
+			for _, b := range st.Backups {
+				if b.SiteID == site.ID && b.Kind == "daily" && b.CreatedAt.Format("2006-01-02") == today {
+					done = true
+					break
+				}
+			}
+			if !done && site.RootPath != "" {
+				sites = append(sites, site)
+			}
+		}
+		return nil
+	})
+	var created []store.Backup
+	for _, site := range sites {
+		withDB := site.DBContainer != "" && site.DBName != ""
+		b, err := s.Backups.Create(ctx, site, true, withDB, "daily")
+		s.Audit.Log(store.AuditEntry{
+			Time: time.Now(), User: "system", Action: "backup_daily", Target: site.Domain,
+			OK: err == nil,
+		})
+		if err == nil {
+			created = append(created, b)
+		}
+	}
+	if len(created) == 0 {
+		return
+	}
+	_ = s.Store.Update(func(st *store.State) error {
+		st.Backups = append(st.Backups, created...)
+		st.Backups = s.Backups.Cleanup(ctx, st.Backups)
+		return nil
+	})
 }
