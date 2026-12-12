@@ -18,7 +18,7 @@ export async function render(root) {
         <button class="btn btn-ghost" id="apps-refresh">${icon('refresh', 15)} 刷新</button>
       </div>
       <div id="apps-notice"></div>
-      <div class="grid grid-3" id="apps-summary"></div>
+      <div class="grid grid-2" id="apps-summary"></div>
 
       <div class="card">
         <div class="card-head">
@@ -78,14 +78,11 @@ function renderSummary() {
   const apps = (data.apps || []).map(effectiveApp);
   const installed = apps.filter((a) => a.installed).length;
   const running = apps.filter((a) => a.status === 'running').length;
-  const pm = data.package_manager ? data.package_manager.toUpperCase() : '未检测到';
   document.getElementById('apps-summary').innerHTML = `
     <div class="card stat"><div class="stat-top"><div class="stat-icon">${icon('box', 18)}</div><div class="stat-label">已安装</div></div>
       <div class="stat-value">${installed}<small>个</small></div></div>
     <div class="card stat"><div class="stat-top"><div class="stat-icon">${icon('activity', 18)}</div><div class="stat-label">运行中</div></div>
-      <div class="stat-value">${running}<small>个</small></div></div>
-    <div class="card stat"><div class="stat-top"><div class="stat-icon">${icon('terminal', 18)}</div><div class="stat-label">包管理器</div></div>
-      <div class="stat-value" style="font-size:20px">${esc(pm)}</div></div>`;
+      <div class="stat-value">${running}<small>个</small></div></div>`;
 }
 
 function effectiveApp(app) {
@@ -97,7 +94,7 @@ function effectiveApp(app) {
         ...app,
         installed: true,
         status: running ? 'running' : 'stopped',
-        version: runtimes.map((rt) => rt.version).join(' / '),
+        version: [...new Set(runtimes.map((rt) => rt.version))].join(' / '),
       };
     }
   }
@@ -153,14 +150,15 @@ function appCard(app) {
       : installed
         ? (controls.join('') || '')
         : `<button class="btn btn-primary btn-sm" data-install="${esc(app.id)}" ${app.can_install ? '' : 'disabled'}>${icon('download', 14)} 安装</button>`;
-  const dockerBadge = app.id === 'php' && phpData?.runtimes?.length
-    ? badge(`Docker ${phpData.runtimes.length}`, 'gray')
+  const phpVersionLine = app.id === 'php' && app.version
+    ? `<div class="tiny muted">PHP ${esc(app.version)}</div>`
     : '';
   return `<div class="card" style="padding:18px;display:flex;flex-direction:column;gap:10px">
     <div style="display:flex;align-items:center;gap:10px">
       <div class="stat-icon" style="width:38px;height:38px">${icon(app.icon, 19)}</div>
       <div style="flex:1;min-width:0">
-        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><strong>${esc(app.name)}</strong>${statusBadge(app)}${dockerBadge}</div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><strong>${esc(app.name)}</strong>${statusBadge(app)}</div>
+        ${phpVersionLine}
       </div>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:auto">${action}</div>
@@ -174,7 +172,7 @@ function renderPHPManagerHTML() {
   }
   const runtimes = phpData.runtimes || [];
   if (!runtimes.length) {
-    return `<div class="empty"><div class="ico">${icon('box', 24)}</div><h4>还没有 Docker PHP 运行时</h4></div>`;
+    return `<div class="empty"><div class="ico">${icon('box', 24)}</div><h4>还没有 PHP 运行时</h4></div>`;
   }
   return `<div class="table-wrap"><table class="table">
     <thead><tr><th>版本</th><th>地址</th><th class="hide-sm">扩展</th><th class="hide-sm">容器</th><th>状态</th><th></th></tr></thead>

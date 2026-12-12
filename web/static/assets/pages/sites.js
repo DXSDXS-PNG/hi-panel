@@ -227,10 +227,19 @@ export async function render(root, ctx) {
     const templates = data?.templates || [];
     const phpVersions = data?.nginx?.php_versions || [];
     const phpRuntimes = data?.php_runtimes || [];
+    const seenPHP = new Set();
     const phpOptions = [
-      `<option value="sys:">系统默认（未检测到也可手动填 127.0.0.1:9000）</option>`,
-      ...phpVersions.map((v) => `<option value="sys:${esc(v)}">PHP ${esc(v)}（系统）</option>`),
-      ...phpRuntimes.map((rt) => `<option value="docker:${esc(rt.version)}|${esc(rt.addr)}">PHP ${esc(rt.version)}（Docker :${rt.port}）</option>`),
+      `<option value="sys:">系统默认 PHP</option>`,
+      ...phpRuntimes.filter((rt) => {
+        if (seenPHP.has(rt.version)) return false;
+        seenPHP.add(rt.version);
+        return true;
+      }).map((rt) => `<option value="docker:${esc(rt.version)}|${esc(rt.addr)}">PHP ${esc(rt.version)}</option>`),
+      ...phpVersions.filter((v) => {
+        if (seenPHP.has(v)) return false;
+        seenPHP.add(v);
+        return true;
+      }).map((v) => `<option value="sys:${esc(v)}">PHP ${esc(v)}</option>`),
     ].join('');
     const body = document.createElement('div');
     body.innerHTML = `
@@ -351,7 +360,7 @@ export async function render(root, ctx) {
     if (phpSel.value !== wantedPHP && site?.php_addr) {
       const opt = document.createElement('option');
       opt.value = wantedPHP;
-      opt.textContent = `PHP ${site.php_version || ''}（Docker ${site.php_addr}）`;
+      opt.textContent = `PHP ${site.php_version || ''}`;
       phpSel.appendChild(opt);
       phpSel.value = wantedPHP;
     }

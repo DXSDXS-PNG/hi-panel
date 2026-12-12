@@ -7,12 +7,10 @@ import {
 
 let data = null;
 
-const PRESETS = [
-  { label: '每 5 分钟执行', cron: '*/5 * * * *' },
-  { label: '每小时执行', cron: '0 * * * *' },
-  { label: '每天 03:00 执行', cron: '0 3 * * *' },
-  { label: '每周一 09:00 执行', cron: '0 9 * * 1' },
-  { label: '每月 1 日 04:00 执行', cron: '0 4 1 * *' },
+const WEEKDAYS = [
+  { value: '1', label: '周一' }, { value: '2', label: '周二' }, { value: '3', label: '周三' },
+  { value: '4', label: '周四' }, { value: '5', label: '周五' }, { value: '6', label: '周六' },
+  { value: '7', label: '周日' },
 ];
 
 export async function render(root, ctx) {
@@ -108,13 +106,30 @@ export async function render(root, ctx) {
         <label class="field span-2"><span class="label">任务名称</span>
           <input class="input" id="t-name" placeholder="例如：每天备份数据库" value="${esc(task?.name || '')}" />
         </label>
-        <label class="field"><span class="label">常用频率</span>
-          <select class="select" id="t-preset">
-            <option value="">自定义</option>
-            ${PRESETS.map((p) => `<option value="${esc(p.cron)}">${esc(p.label)}</option>`).join('')}
+        <label class="field"><span class="label">执行频率</span>
+          <select class="select" id="t-freq">
+            <option value="daily">每天</option>
+            <option value="weekly">每周</option>
+            <option value="monthly">每月</option>
+            <option value="every5">每 5 分钟</option>
+            <option value="hourly">每小时</option>
+            <option value="custom">自定义</option>
           </select>
         </label>
-        <label class="field"><span class="label">Cron 表达式</span>
+        <label class="field" id="t-time-field"><span class="label">执行时间</span>
+          <input class="input" type="time" id="t-time" value="03:00" />
+        </label>
+        <label class="field" id="t-week-field" hidden><span class="label">星期</span>
+          <select class="select" id="t-week">
+            ${WEEKDAYS.map((d) => `<option value="${d.value}">${d.label}</option>`).join('')}
+          </select>
+        </label>
+        <label class="field" id="t-day-field" hidden><span class="label">每月日期</span>
+          <select class="select" id="t-day">
+            ${Array.from({ length: 28 }, (_, i) => `<option value="${i + 1}">${i + 1} 日</option>`).join('')}
+          </select>
+        </label>
+        <label class="field span-2" id="t-cron-field" hidden><span class="label">自定义 Cron</span>
           <input class="input mono" id="t-cron" placeholder="0 3 * * *" value="${esc(task?.cron || '0 3 * * *')}" />
         </label>
         <label class="field span-2"><span class="label">执行命令</span>
@@ -122,10 +137,62 @@ export async function render(root, ctx) {
         </label>
       </div>`;
 
+    const freqSel = body.querySelector('#t-freq');
+    const timeInput = body.querySelector('#t-time');
+    const weekSel = body.querySelector('#t-week');
+    const daySel = body.querySelector('#t-day');
     const cronInput = body.querySelector('#t-cron');
-    body.querySelector('#t-preset').addEventListener('change', (e) => {
-      if (e.target.value) cronInput.value = e.target.value;
+    const timeField = body.querySelector('#t-time-field');
+    const weekField = body.querySelector('#t-week-field');
+    const dayField = body.querySelector('#t-day-field');
+    const cronField = body.querySelector('#t-cron-field');
+
+    const pad = (n) => String(n).padStart(2, '0');
+    const parseCron = (cron) => {
+      const p = String(cron || '').trim().split(/\s+/);
+      if (p.length !== 5) return { freq: 'custom' };
+      if (p[0] === '*/5' && p[1] === '*' && p[2] === '*' && p[3] === '*' && p[4] === '*') return { freq: 'every5' };
+      if (p[0] === '0' && p[1] === '*' && p[2] === '*' && p[3] === '*' && p[4] === '*') return { freq: 'hourly' };
+      if (/^\d+$/.test(p[0]) && /^\d+$/.test(p[1]) && p[2] === '*' && p[3] === '*' && p[4] === '*') {
+        return { freq: 'daily', time: `${pad(p[1])}:${pad(p[0])}` };
+      }
+      if (/^\d+$/.test(p[0]) && /^\d+$/.test(p[1]) && p[2] === '*' && p[3] === '*' && /^[0-7]$/.test(p[4])) {
+        return { freq: 'weekly', time: `${pad(p[1])}:${pad(p[0])}`, week: p[4] === '0' ? '7' : p[4] };
+      }
+      if (/^\d+$/.test(p[0]) && /^\d+$/.test(p[1]) && /^\d+$/.test(p[2]) && p[3] === '*' && p[4] === '*') {
+        const day = Number(p[2]);
+        if (day >= 1 && day <= 28) return { freq: 'monthly', time: `${pad(p[1])}:${pad(p[0])}`, day: String(day) };
+      }
+      return { freq: 'custom' };
+    };
+    const parsed = parseCron(task?.cron || '0 3 * * *');
+    freqSel.value = parsed.freq;
+    if (parsed.time) timeInput.value = parsed.time;
+    if (parsed.week) weekSel.value = parsed.week;
+    if (parsed.day) daySel.value = parsed.day;
+
+    const syncFreq = () => {
+      const f = freqSel.value;
+      timeField.hidden = !['daily', 'weekly', 'monthly'].includes(f);
+      weekField.hidden = f !== 'weekly';
+      dayField.hidden = f !== 'monthly';
+      cronField.hidden = f !== 'custom';
+    };
+    const buildCron = () => {
+      const f = freqSel.value;
+      if (f === 'every5') return '*/5 * * * *';
+      if (f === 'hourly') return '0 * * * *';
+      if (f === 'custom') return cronInput.value.trim();
+      const [h, m] = (timeInput.value || '03:00').split(':').map(Number);
+      if (f === 'daily') return `${m} ${h} * * *`;
+      if (f === 'weekly') return `${m} ${h} * * ${weekSel.value}`;
+      return `${m} ${h} ${daySel.value} * *`;
+    };
+    freqSel.addEventListener('change', () => {
+      if (freqSel.value === 'custom' && !cronInput.value.trim()) cronInput.value = buildCron() || '0 3 * * *';
+      syncFreq();
     });
+    syncFreq();
 
     const m = modal({
       title: isEdit ? '编辑计划任务' : '新建计划任务',
@@ -139,10 +206,14 @@ export async function render(root, ctx) {
             const payload = {
               id: task?.id,
               name: body.querySelector('#t-name').value.trim() || '未命名任务',
-              cron: cronInput.value.trim(),
+              cron: buildCron(),
               command: body.querySelector('#t-command').value.trim(),
               enabled: task ? task.enabled : true,
             };
+            if (!payload.cron) {
+              toast('请填写自定义 Cron 表达式', 'warn');
+              return false;
+            }
             if (!payload.command) {
               toast('请填写要执行的命令', 'warn');
               return false;
