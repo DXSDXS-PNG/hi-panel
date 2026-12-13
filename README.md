@@ -1,6 +1,6 @@
 # Hi Panel（你好面板）
 
-Hi Panel（你好面板）是一个 Linux 云服务器可视化管理面板。单二进制部署，网站、文件、SSL、数据库、安全、备份集中在一个网页里。
+Hi Panel（你好面板）是一个 Linux 云服务器可视化管理面板。
 
 ## 安装
 
@@ -8,17 +8,13 @@ Hi Panel（你好面板）是一个 Linux 云服务器可视化管理面板。�
 curl -fsSL https://github.com/DXSDXS-PNG/hi-panel/releases/latest/download/install.sh | bash
 ```
 
-安装完成后输出：
-
 ```text
 面板地址: https://<公网IP>:<端口>
 面板账号: xxxxxxxxxx
 面板密码: xxxxxxxxxx
 ```
 
-账号和密码均为 10 位随机字母数字，不使用 `admin` 默认账号。
-
-指定版本：
+固定版本：
 
 ```bash
 curl -fsSL https://github.com/DXSDXS-PNG/hi-panel/releases/download/v0.1.3/install.sh | bash
@@ -30,7 +26,7 @@ curl -fsSL https://github.com/DXSDXS-PNG/hi-panel/releases/download/v0.1.3/insta
 bash install.sh --binary /root/hello-panel-linux-amd64 --port 8888
 ```
 
-卸载（网站文件保留）：
+卸载：
 
 ```bash
 curl -fsSL https://github.com/DXSDXS-PNG/hi-panel/releases/latest/download/uninstall.sh | bash -s -- --yes
@@ -58,8 +54,6 @@ go test ./...
 bash scripts/build.sh
 ```
 
-需要 Go 1.24+，不需要 Node.js。
-
 ## 文档
 
 - [部署指南](docs/部署指南.md)
@@ -67,7 +61,3 @@ bash scripts/build.sh
 - [安全说明](docs/安全说明.md)
 - [API](docs/API.md)
 - [开发指南](docs/开发指南.md)
-
-## 安全
-
-面板以 root 运行，面板账号等同于服务器权限。请使用强密码、限制面板端口来源 IP，并定期备份。
