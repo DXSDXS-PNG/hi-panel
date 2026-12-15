@@ -86,7 +86,7 @@ jobs:
           REL=$(curl -sS "$API/releases/tags/$TAG?access_token=$GITEE_TOKEN" || true)
           ID=$(printf '%s' "$REL" | python3 -c 'import sys,json; print(json.load(sys.stdin).get("id",""))' 2>/dev/null || true)
           if [ -z "$ID" ]; then
-            CREATE=$(python3 -c 'import json,os; print(json.dumps({"access_token":os.environ["GITEE_TOKEN"],"tag_name":os.environ["GITHUB_REF_NAME"],"name":"Hi Panel "+os.environ["GITHUB_REF_NAME"],"body":"Hi Panel "+os.environ["GITHUB_REF_NAME"]}))')
+            CREATE=$(python3 -c 'import json,os; print(json.dumps({"access_token":os.environ["GITEE_TOKEN"],"tag_name":os.environ["GITHUB_REF_NAME"],"name":"Hi Panel "+os.environ["GITHUB_REF_NAME"],"body":"Hi Panel "+os.environ["GITHUB_REF_NAME"],"target_commitish":"main"}))')
             REL=$(curl -fsS -X POST "$API/releases" -H 'Content-Type: application/json' -d "$CREATE")
             ID=$(printf '%s' "$REL" | python3 -c 'import sys,json; print(json.load(sys.stdin)["id"])')
           fi
