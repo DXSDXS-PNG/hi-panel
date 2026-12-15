@@ -455,6 +455,28 @@ else
   warn "健康检查未通过，服务可能还在启动，请稍后访问面板"
 fi
 
+if [ "$READY" -eq 1 ] && [ "$CREATED" -eq 1 ] && [ -n "$NEW_PASSWORD" ]; then
+  LOGIN_BODY="$(printf '{"username":"%s","password":"%s","code":""}' "$ADMIN_USER" "$NEW_PASSWORD")"
+  LOGIN_RESP="$(curl -kfsS --max-time 10 -H "Origin: $SCHEME://127.0.0.1:$PORT" -H 'Content-Type: application/json' -d "$LOGIN_BODY" "$SCHEME://127.0.0.1:$PORT/api/auth/login" 2>/dev/null || true)"
+  if printf '%s' "$LOGIN_RESP" | grep -q '"code":0'; then
+    ok "管理员账号验证通过"
+  else
+    warn "管理员账号验证失败，尝试修复…"
+    "$BIN" reset-password --username "$ADMIN_USER" --password "$NEW_PASSWORD" --no-force-change >>"$LOG_FILE" 2>&1 || true
+    systemctl restart hello-panel >/dev/null 2>&1 || true
+    for _ in $(seq 1 20); do
+      if curl -kfsS --max-time 2 "$SCHEME://127.0.0.1:$PORT/api/health" >/dev/null 2>&1; then break; fi
+      sleep 1
+    done
+    LOGIN_RESP="$(curl -kfsS --max-time 10 -H "Origin: $SCHEME://127.0.0.1:$PORT" -H 'Content-Type: application/json' -d "$LOGIN_BODY" "$SCHEME://127.0.0.1:$PORT/api/auth/login" 2>/dev/null || true)"
+    if printf '%s' "$LOGIN_RESP" | grep -q '"code":0'; then
+      ok "管理员账号修复完成"
+    else
+      die "管理员账号验证失败，请查看日志：$LOG_FILE"
+    fi
+  fi
+fi
+
 # ---------- 9. acme.sh ----------
 step 9 "配置免费证书工具"
 ACME_SH=""
@@ -514,7 +536,7 @@ printf '%s==============================================%s\n' "$C_GREEN" "$C_RES
 printf '  面板地址: %s\n' "$ENTRY_URL"
 printf '  面板账号: %s\n' "$ADMIN_USER"
 if [ "$CREATED" -eq 1 ] && [ -n "$NEW_PASSWORD" ]; then
-  printf '  面板密码: %s%s%s\n' "$C_YELLOW" "$NEW_PASSWORD" "$C_RESET"
+  printf '  面板密码: %s\n' "$NEW_PASSWORD"
 else
   printf '  面板密码: 沿用原有密码（升级未修改）\n'
 fi
