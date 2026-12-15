@@ -15,7 +15,7 @@
 #     | bash -s -- --base-url https://github.com/OWNER/REPO/releases/latest/download
 #
 # 可选参数：
-#   --port N            指定面板端口（默认自动挑选 20000-59999 的空闲端口）
+#   --port N            指定面板端口（默认 32188，被占用时自动选择空闲端口）
 #   --binary PATH       使用本地二进制（离线安装 / 内网源）
 #   --base-url URL      二进制下载地址前缀（也可用环境变量 HP_DOWNLOAD_BASE）
 #   --token TOKEN       平台激活 token（可选）
@@ -87,7 +87,7 @@ Hi Panel · 一键安装脚本
   bash install.sh --binary /root/hello-panel-linux-amd64
 
 可选参数：
-  --port N            指定面板端口（默认自动挑选 20000-59999 的空闲端口）
+  --port N            指定面板端口（默认 32188，被占用时自动选择空闲端口）
   --binary PATH       使用本地二进制（离线安装 / 内网源）
   --base-url URL      二进制下载地址前缀（也可用环境变量 HP_DOWNLOAD_BASE）
   --token TOKEN       平台激活 token（可选）
@@ -307,8 +307,13 @@ port_in_use() {
 }
 
 if [ -z "$PORT" ]; then
-  PORT="$("$BIN" pick-port)"
-  info "自动选择空闲端口：$PORT"
+  if ! port_in_use 32188; then
+    PORT=32188
+    info "使用默认端口：32188"
+  else
+    PORT="$("$BIN" pick-port)"
+    info "32188 已被占用，自动选择空闲端口：$PORT"
+  fi
 elif port_in_use "$PORT"; then
   if [ "$EXISTING" -eq 1 ] && [ "$PORT" = "$PORT_FROM_CONFIG" ] && systemctl is-active --quiet hello-panel; then
     info "端口 $PORT 正被现有面板占用，继续使用"
