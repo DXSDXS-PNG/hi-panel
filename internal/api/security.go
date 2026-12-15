@@ -86,9 +86,18 @@ func (s *Server) accessControl(next http.Handler) http.Handler {
 			http.Error(w, "403 Forbidden", http.StatusForbidden)
 			return
 		}
-		if slug != "" && !securityPathAllowed(r.URL.Path, slug) && r.URL.Query().Get("access") != slug {
-			http.NotFound(w, r)
-			return
+		if slug != "" {
+			if r.URL.Path == "/"+slug || r.URL.Path == "/"+slug+"/" {
+				clone := r.Clone(r.Context())
+				clone.URL.Path = "/"
+				clone.URL.RawPath = ""
+				next.ServeHTTP(w, clone)
+				return
+			}
+			if !securityPathAllowed(r.URL.Path, slug) && r.URL.Query().Get("access") != slug {
+				http.NotFound(w, r)
+				return
+			}
 		}
 		next.ServeHTTP(w, r)
 	})

@@ -240,14 +240,15 @@ func localHostname() string {
 // ---------- init ----------
 
 type initOutput struct {
-	Username   string `json:"username"`
-	Password   string `json:"password,omitempty"`
-	MustChange bool   `json:"must_change"`
-	Created    bool   `json:"created"`
-	Listen     string `json:"listen"`
-	PanelName  string `json:"panel_name"`
-	ConfigPath string `json:"config_path"`
-	DataDir    string `json:"data_dir"`
+	Username     string `json:"username"`
+	Password     string `json:"password,omitempty"`
+	MustChange   bool   `json:"must_change"`
+	Created      bool   `json:"created"`
+	Listen       string `json:"listen"`
+	PanelName    string `json:"panel_name"`
+	ConfigPath   string `json:"config_path"`
+	DataDir      string `json:"data_dir"`
+	SecurityPath string `json:"security_path,omitempty"`
 }
 
 func initCmd(args []string) {
@@ -259,6 +260,7 @@ func initCmd(args []string) {
 	password := fs.String("password", "", "管理员密码（留空自动生成 10 位随机密码）")
 	platformURL := fs.String("platform-url", "", "平台地址（可选）")
 	token := fs.String("token", "", "平台激活 token（可选）")
+	securityPath := fs.String("security-path", "", "安全入口路径（可选，例如 68430f7a）")
 	asJSON := fs.Bool("json", false, "以 JSON 输出（供安装脚本解析）")
 	_ = fs.Parse(args)
 
@@ -279,6 +281,12 @@ func initCmd(args []string) {
 	if *token != "" {
 		cfg.Platform.Token = *token
 	}
+	if p := strings.Trim(strings.TrimSpace(*securityPath), "/"); p != "" {
+		if !validSecurityPath(p) {
+			fatal(*asJSON, errors.New("安全入口只能包含字母、数字、下划线、短横线，长度 4–32"))
+		}
+		cfg.SecurityPath = p
+	}
 	if err := cfg.Save(*cfgPath); err != nil {
 		fatal(*asJSON, fmt.Errorf("保存配置失败：%w", err))
 	}
@@ -292,7 +300,7 @@ func initCmd(args []string) {
 
 	out := initOutput{
 		Username: *username, Listen: cfg.Listen, PanelName: cfg.PanelName,
-		ConfigPath: *cfgPath, DataDir: cfg.DataDir,
+		ConfigPath: *cfgPath, DataDir: cfg.DataDir, SecurityPath: cfg.SecurityPath,
 	}
 	if strings.TrimSpace(out.Username) == "" {
 		out.Username = GenerateUsername(10)
@@ -411,6 +419,19 @@ func GenerateLoginPassword(n int, username string) string {
 			return pw
 		}
 	}
+}
+
+func validSecurityPath(s string) bool {
+	if len(s) < 4 || len(s) > 32 {
+		return false
+	}
+	for _, r := range s {
+		if (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '_' || r == '-' {
+			continue
+		}
+		return false
+	}
+	return true
 }
 
 func usernameReForInstall(name string) bool {

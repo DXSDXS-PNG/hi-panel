@@ -18,7 +18,7 @@ curl -fsSL https://gitee.com/dxs99/hi-panel/releases/download/v0.1.3/install.sh 
 ```
 
 ```text
-面板地址: https://<公网IP>:<端口>
+面板地址: https://<公网IP>:<端口>/<安全入口>
 面板账号: xxxxxxxxxx
 面板密码: xxxxxxxxxx
 ```

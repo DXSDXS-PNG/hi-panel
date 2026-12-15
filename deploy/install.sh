@@ -54,6 +54,7 @@ ACME_EMAIL=""
 WITH_NGINX=1
 OPEN_FIREWALL=0
 FORCE=0
+PUBLIC_IP_OVERRIDE=""
 TOTAL_STEPS=9
 
 C_RESET=''; C_BLUE=''; C_GREEN=''; C_YELLOW=''; C_RED=''; C_BOLD=''
@@ -67,6 +68,14 @@ info() { printf '      %s\n' "$*"; }
 ok()   { printf '      %s✓%s %s\n' "$C_GREEN" "$C_RESET" "$*"; }
 warn() { printf '      %s!%s %s\n' "$C_YELLOW" "$C_RESET" "$*"; }
 die()  { printf '\n%s✗ %s%s\n' "$C_RED" "$*" "$C_RESET" >&2; printf '  完整日志：%s\n' "$LOG_FILE" >&2; exit 1; }
+random_hex() {
+  local bytes="${1:-4}"
+  if command -v openssl >/dev/null 2>&1; then
+    openssl rand -hex "$bytes" | tr -d '\n'
+    return
+  fi
+  od -An -tx1 -N "$bytes" /dev/urandom 2>/dev/null | tr -d ' \n'
+}
 
 usage() {
   cat <<'EOF'
@@ -84,6 +93,7 @@ Hi Panel · 一键安装脚本
   --token TOKEN       平台激活 token（可选）
   --platform URL      平台地址（可选）
   --email EMAIL       证书联系邮箱；用于 acme.sh 注册 CA
+  --public-ip IP      手动指定面板展示用的公网 IP
   --no-nginx          不自动安装 Nginx
   --open-firewall     自动放行面板端口（ufw / firewalld）
   --force             即使检测到已安装也强制覆盖二进制
@@ -108,6 +118,7 @@ while [ $# -gt 0 ]; do
     --token) [ $# -ge 2 ] || die "参数 --token 缺少值"; TOKEN="$2"; shift 2 ;;
     --platform) [ $# -ge 2 ] || die "参数 --platform 缺少值"; PLATFORM="$2"; shift 2 ;;
     --email) [ $# -ge 2 ] || die "参数 --email 缺少值"; ACME_EMAIL="$2"; shift 2 ;;
+    --public-ip) [ $# -ge 2 ] || die "参数 --public-ip 缺少值"; PUBLIC_IP_OVERRIDE="$2"; shift 2 ;;
     --no-nginx) WITH_NGINX=0; shift ;;
     --open-firewall) OPEN_FIREWALL=1; shift ;;
     --force) FORCE=1; shift ;;
@@ -338,6 +349,10 @@ fi
 # ---------- 6. 初始化配置与管理员 ----------
 step 6 "初始化面板配置"
 INIT_ARGS=(--config "$CONFIG" --listen "0.0.0.0:$PORT" --json)
+if [ "$EXISTING" -eq 0 ]; then
+  SECURITY_PATH="$(random_hex 4)"
+  [ -n "$SECURITY_PATH" ] && INIT_ARGS+=(--security-path "$SECURITY_PATH")
+fi
 if [ -n "$PLATFORM" ]; then INIT_ARGS+=(--platform-url "$PLATFORM"); fi
 if [ -n "$TOKEN" ]; then INIT_ARGS+=(--token "$TOKEN"); fi
 INIT_JSON=""
@@ -466,7 +481,22 @@ else
 fi
 
 # ---------- 完成 ----------
-PUBLIC_IP="$(curl -fsS --max-time 5 https://api.ipify.org 2>/dev/null || true)"
+PUBLIC_IP="$PUBLIC_IP_OVERRIDE"
+if [ -z "$PUBLIC_IP" ]; then
+  for url in \
+    "http://metadata.tencentyun.com/latest/meta-data/public-ipv4" \
+    "https://api.ipify.org" \
+    "https://ifconfig.me/ip" \
+    "https://ipinfo.io/ip" \
+    "https://icanhazip.com"; do
+    CANDIDATE="$(curl -fsS --max-time 4 "$url" 2>/dev/null | tr -d '[:space:]' || true)"
+    case "$CANDIDATE" in
+      ""|10.*|127.*|192.168.*|169.254.*|172.1[6-9].*|172.2[0-9].*|172.3[0-1].*|*[!0-9a-fA-F:.]*) continue ;;
+    esac
+    PUBLIC_IP="$CANDIDATE"
+    break
+  done
+fi
 if [ -z "$PUBLIC_IP" ]; then
   PUBLIC_IP="$(hostname -I 2>/dev/null | awk '{print $1}' || true)"
 fi
@@ -475,7 +505,7 @@ fi
 ACCESS_PATH="$(sed -n 's/.*"security_path"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$CONFIG" 2>/dev/null | head -n1)"
 ENTRY_URL="$SCHEME://$PUBLIC_IP:$PORT"
 if [ -n "$ACCESS_PATH" ]; then
-  ENTRY_URL="$ENTRY_URL/?access=$ACCESS_PATH"
+  ENTRY_URL="$ENTRY_URL/$ACCESS_PATH"
 fi
 
 printf '\n%s==============================================%s\n' "$C_GREEN" "$C_RESET"
