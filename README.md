@@ -14,7 +14,7 @@ curl -fsSL https://github.com/DXSDXS-PNG/hi-panel/releases/latest/download/insta
 国内 Gitee：
 
 ```bash
-curl -fsSL https://gitee.com/dxs99/hi-panel/releases/download/v0.1.3/install.sh | bash
+curl -fsSL https://gitee.com/dxs99/hi-panel/releases/download/v0.1.4/install.sh | bash
 ```
 
 ```text
@@ -26,7 +26,7 @@ curl -fsSL https://gitee.com/dxs99/hi-panel/releases/download/v0.1.3/install.sh 
 固定版本：
 
 ```bash
-curl -fsSL https://github.com/DXSDXS-PNG/hi-panel/releases/download/v0.1.3/install.sh | bash
+curl -fsSL https://github.com/DXSDXS-PNG/hi-panel/releases/download/v0.1.4/install.sh | bash
 ```
 
 离线安装：
