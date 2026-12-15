@@ -69,3 +69,28 @@ jobs:
               --notes-file CHANGELOG.md \
               --verify-tag
           fi
+
+      - name: Sync release assets to Gitee
+        env:
+          GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
+        run: |
+          set -euo pipefail
+          API=https://gitee.com/api/v5/repos/dxs99/hi-panel
+          TAG="$GITHUB_REF_NAME"
+          for i in $(seq 1 18); do
+            if curl -fsS "$API/tags?access_token=$GITEE_TOKEN" | grep -q "\"name\":\"$TAG\""; then
+              break
+            fi
+            sleep 10
+          done
+          REL=$(curl -sS "$API/releases/tags/$TAG?access_token=$GITEE_TOKEN" || true)
+          ID=$(printf '%s' "$REL" | python3 -c 'import sys,json; print(json.load(sys.stdin).get("id",""))' 2>/dev/null || true)
+          if [ -z "$ID" ]; then
+            CREATE=$(python3 -c 'import json,os; print(json.dumps({"access_token":os.environ["GITEE_TOKEN"],"tag_name":os.environ["GITHUB_REF_NAME"],"name":"Hi Panel "+os.environ["GITHUB_REF_NAME"],"body":"Hi Panel "+os.environ["GITHUB_REF_NAME"]}))')
+            REL=$(curl -fsS -X POST "$API/releases" -H 'Content-Type: application/json' -d "$CREATE")
+            ID=$(printf '%s' "$REL" | python3 -c 'import sys,json; print(json.load(sys.stdin)["id"])')
+          fi
+          for f in release/install.sh release/uninstall.sh release/hello-panel-linux-amd64 release/hello-panel-linux-arm64 release/hello-panel-console-linux-amd64 release/hello-panel-console-linux-arm64 release/hello-panel-linux-amd64.sha256 release/hello-panel-linux-arm64.sha256 release/hello-panel-console-linux-amd64.sha256 release/hello-panel-console-linux-arm64.sha256 release/README.md; do
+            [ -f "$f" ] || continue
+            curl -fsS -X POST "$API/releases/$ID/attach_files" -F "access_token=$GITEE_TOKEN" -F "file=@$f" >/dev/null
+          done
