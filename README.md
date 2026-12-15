@@ -2,6 +2,9 @@
 
 Hi Panel（你好面板）是一个 Linux 云服务器可视化管理面板。
 
+GitHub: https://github.com/DXSDXS-PNG/hi-panel  
+Gitee: https://gitee.com/dxs99/hi-panel
+
 ## 安装
 
 ```bash
