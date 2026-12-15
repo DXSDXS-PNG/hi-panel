@@ -92,7 +92,7 @@ jobs:
           fi
           mkdir -p gitee-release
           sed "s#https://github.com/${GITHUB_REPOSITORY}/releases/latest/download#https://gitee.com/dxs99/hi-panel/releases/download/${GITHUB_REF_NAME}#g" release/install.sh > gitee-release/install.sh
-          for f in gitee-release/install.sh release/uninstall.sh release/hello-panel-linux-amd64 release/hello-panel-linux-arm64 release/hello-panel-console-linux-amd64 release/hello-panel-console-linux-arm64 release/hello-panel-linux-amd64.sha256 release/hello-panel-linux-arm64.sha256 release/hello-panel-console-linux-amd64.sha256 release/hello-panel-console-linux-arm64.sha256 release/README.md; do
+          for f in release/hello-panel-linux-amd64 release/hello-panel-linux-arm64 release/hello-panel-console-linux-amd64 release/hello-panel-console-linux-arm64 release/hello-panel-linux-amd64.sha256 release/hello-panel-linux-arm64.sha256 release/hello-panel-console-linux-amd64.sha256 release/hello-panel-console-linux-arm64.sha256 gitee-release/install.sh release/uninstall.sh release/README.md; do
             [ -f "$f" ] || continue
-            curl -fsS -X POST "$API/releases/$ID/attach_files" -F "access_token=$GITEE_TOKEN" -F "file=@$f" >/dev/null
+            curl -fsS --max-time 120 --retry 2 --retry-delay 3 -X POST "$API/releases/$ID/attach_files" -F "access_token=$GITEE_TOKEN" -F "file=@$f" >/dev/null || { echo "Gitee upload failed: $f"; exit 1; }
           done
