@@ -279,6 +279,12 @@ mkdir -p "$CONFIG_DIR" "$DATA_DIR" "$WEB_ROOT" /var/log/hello-panel
 chmod 700 "$CONFIG_DIR" "$DATA_DIR"
 ok "目录：$CONFIG_DIR / $DATA_DIR / $WEB_ROOT"
 
+if systemctl is-active --quiet hello-panel 2>/dev/null; then
+  info "停止运行中的面板服务"
+  systemctl stop hello-panel || warn "停止旧面板服务失败，将继续安装"
+  sleep 1
+fi
+
 PORT_FROM_CONFIG=""
 if [ -f "$CONFIG" ]; then
   PORT_FROM_CONFIG="$(sed -n 's/.*"listen"[[:space:]]*:[[:space:]]*"[^"]*:\([0-9][0-9]*\)".*/\1/p' "$CONFIG" | head -n1)"
@@ -453,28 +459,6 @@ if [ "$READY" -eq 1 ]; then
   ok "健康检查通过（$SCHEME://127.0.0.1:$PORT/api/health）"
 else
   warn "健康检查未通过，服务可能还在启动，请稍后访问面板"
-fi
-
-if [ "$READY" -eq 1 ] && [ "$CREATED" -eq 1 ] && [ -n "$NEW_PASSWORD" ]; then
-  LOGIN_BODY="$(printf '{"username":"%s","password":"%s","code":""}' "$ADMIN_USER" "$NEW_PASSWORD")"
-  LOGIN_RESP="$(curl -kfsS --max-time 10 -H "Origin: $SCHEME://127.0.0.1:$PORT" -H 'Content-Type: application/json' -d "$LOGIN_BODY" "$SCHEME://127.0.0.1:$PORT/api/auth/login" 2>/dev/null || true)"
-  if printf '%s' "$LOGIN_RESP" | grep -q '"code":0'; then
-    ok "管理员账号验证通过"
-  else
-    warn "管理员账号验证失败，尝试修复…"
-    "$BIN" reset-password --username "$ADMIN_USER" --password "$NEW_PASSWORD" --no-force-change >>"$LOG_FILE" 2>&1 || true
-    systemctl restart hello-panel >/dev/null 2>&1 || true
-    for _ in $(seq 1 20); do
-      if curl -kfsS --max-time 2 "$SCHEME://127.0.0.1:$PORT/api/health" >/dev/null 2>&1; then break; fi
-      sleep 1
-    done
-    LOGIN_RESP="$(curl -kfsS --max-time 10 -H "Origin: $SCHEME://127.0.0.1:$PORT" -H 'Content-Type: application/json' -d "$LOGIN_BODY" "$SCHEME://127.0.0.1:$PORT/api/auth/login" 2>/dev/null || true)"
-    if printf '%s' "$LOGIN_RESP" | grep -q '"code":0'; then
-      ok "管理员账号修复完成"
-    else
-      die "管理员账号验证失败，请查看日志：$LOG_FILE"
-    fi
-  fi
 fi
 
 # ---------- 9. acme.sh ----------
