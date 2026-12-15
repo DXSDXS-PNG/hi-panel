@@ -11,6 +11,12 @@ Gitee: https://gitee.com/dxs99/hi-panel
 curl -fsSL https://github.com/DXSDXS-PNG/hi-panel/releases/latest/download/install.sh | bash
 ```
 
+国内 Gitee：
+
+```bash
+curl -fsSL https://gitee.com/dxs99/hi-panel/releases/download/v0.1.3/install.sh | bash
+```
+
 ```text
 面板地址: https://<公网IP>:<端口>
 面板账号: xxxxxxxxxx
