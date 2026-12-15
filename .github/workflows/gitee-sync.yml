@@ -22,5 +22,5 @@ jobs:
         run: |
           set -euo pipefail
           git remote add gitee "https://dxs99:${GITEE_TOKEN}@gitee.com/dxs99/hi-panel.git"
-          git push gitee main --force
+          git push gitee HEAD:refs/heads/main --force
           git push gitee --tags --force
