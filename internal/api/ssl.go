@@ -3,7 +3,6 @@ package api
 import (
 	"crypto/tls"
 	"crypto/x509"
-	"encoding/pem"
 	"errors"
 	"fmt"
 	"net/http"
@@ -60,7 +59,7 @@ func (s *Server) handleSSLStatus(w http.ResponseWriter, r *http.Request) {
 		}
 		for _, site := range st.Sites {
 			domains = append(domains, map[string]any{
-				"domain": site.Domain, "root": site.RootPath,
+				"domain": site.Domain, "domains": store.SiteDomains(&site), "root": site.RootPath,
 				"ssl": site.SSL, "enabled": site.Enabled, "imported": site.Imported,
 				"cert_days": certDays(st, site.Domain),
 			})
@@ -273,30 +272,9 @@ func (s *Server) handleSSLImport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	siteDomains := store.SiteDomains(&site)
-	owned := map[string]bool{}
-	for _, d := range siteDomains {
-		owned[d] = true
-	}
-	selected := []string{}
-	seen := map[string]bool{}
-	for _, d := range req.Domains {
-		d = strings.ToLower(strings.TrimSpace(d))
-		if d == "" || seen[d] {
-			continue
-		}
-		if !owned[d] {
-			fail(w, http.StatusBadRequest, CodeBadRequest, "域名 "+d+" 不属于这个站点")
-			return
-		}
-		seen[d] = true
-		selected = append(selected, d)
-	}
-	if len(selected) == 0 {
-		selected = append(selected, siteDomains...)
-	}
-	if len(selected) != len(siteDomains) {
-		fail(w, http.StatusBadRequest, CodeBadRequest, "启用 HTTPS 的证书必须覆盖站点的全部域名："+strings.Join(siteDomains, "、"))
+	selected, err := selectedSiteDomains(&site, req.Domains)
+	if err != nil {
+		fail(w, http.StatusBadRequest, CodeBadRequest, err.Error())
 		return
 	}
 
@@ -320,7 +298,7 @@ func (s *Server) handleSSLImport(w http.ResponseWriter, r *http.Request) {
 	}
 	for _, d := range selected {
 		if err := leaf.VerifyHostname(d); err != nil {
-			fail(w, http.StatusBadRequest, CodeBadRequest, "证书不包含域名 "+d+"，请确保证书覆盖所有站点域名")
+			fail(w, http.StatusBadRequest, CodeBadRequest, "证书不包含域名 "+d+"，请确认勾选的域名在证书中")
 			return
 		}
 	}
@@ -412,6 +390,31 @@ type issueReq struct {
 	Webroot string   `json:"webroot"`
 }
 
+// selectedSiteDomains 校验所选域名属于站点；没有选择时默认只取站点主域名。
+func selectedSiteDomains(site *store.Site, requested []string) ([]string, error) {
+	owned := map[string]bool{}
+	for _, d := range store.SiteDomains(site) {
+		owned[d] = true
+	}
+	selected := []string{}
+	seen := map[string]bool{}
+	for _, d := range requested {
+		d = strings.ToLower(strings.TrimSpace(d))
+		if d == "" || seen[d] {
+			continue
+		}
+		if !owned[d] {
+			return nil, fmt.Errorf("域名 %s 不属于这个站点", d)
+		}
+		seen[d] = true
+		selected = append(selected, d)
+	}
+	if len(selected) == 0 {
+		selected = []string{site.Domain}
+	}
+	return selected, nil
+}
+
 func (s *Server) handleSSLIssue(w http.ResponseWriter, r *http.Request) {
 	var req issueReq
 	if err := decodeJSON(w, r, &req); err != nil {
@@ -475,36 +478,9 @@ func (s *Server) handleSSLIssue(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	names := []string{req.Domain}
-	if len(req.Domains) == 0 {
-		names = append([]string{}, store.SiteDomains(&site)...)
-	}
-	owned := map[string]bool{}
-	for _, d := range store.SiteDomains(&site) {
-		owned[d] = true
-	}
-	seen := map[string]bool{}
-	for _, d := range names {
-		seen[d] = true
-	}
-	for _, d := range req.Domains {
-		d = strings.ToLower(strings.TrimSpace(d))
-		if d == "" || seen[d] {
-			continue
-		}
-		if err := sites.ValidateDomain(d); err != nil {
-			fail(w, http.StatusBadRequest, CodeBadRequest, err.Error())
-			return
-		}
-		if !owned[d] {
-			fail(w, http.StatusBadRequest, CodeBadRequest, "域名 "+d+" 不属于站点 "+site.Domain)
-			return
-		}
-		seen[d] = true
-		names = append(names, d)
-	}
-	if len(names) != len(owned) {
-		fail(w, http.StatusBadRequest, CodeBadRequest, "启用 HTTPS 的证书必须覆盖站点的全部域名："+strings.Join(store.SiteDomains(&site), "、"))
+	names, err := selectedSiteDomains(&site, req.Domains)
+	if err != nil {
+		fail(w, http.StatusBadRequest, CodeBadRequest, err.Error())
 		return
 	}
 	req.Domains = names
@@ -533,7 +509,7 @@ func (s *Server) handleSSLIssue(w http.ResponseWriter, r *http.Request) {
 		ca = s.Cfg.Acme.CA
 	}
 	cur := s.current(r)
-	certPath, keyPath, expire, log, err := s.SSL.IssueDomains(req.Domains, req.Method, webroot)
+	certPath, keyPath, expire, log, err := s.SSL.IssueDomainsTo(site.Domain, req.Domains, req.Method, webroot)
 	if err != nil {
 		s.Audit.Log(store.AuditEntry{
 			Time: time.Now(), User: cur.user.Username, Action: "ssl_issue",
@@ -596,28 +572,6 @@ func (s *Server) handleSSLIssue(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// certCoversDomains 检查证书文件是否覆盖全部域名。
-func certCoversDomains(certPath string, domains []string) error {
-	data, err := os.ReadFile(certPath)
-	if err != nil {
-		return errors.New("证书文件不存在，请重新申请证书")
-	}
-	block, _ := pem.Decode(data)
-	if block == nil {
-		return errors.New("证书文件格式不正确")
-	}
-	leaf, err := x509.ParseCertificate(block.Bytes)
-	if err != nil {
-		return errors.New("证书解析失败：" + err.Error())
-	}
-	for _, d := range domains {
-		if err := leaf.VerifyHostname(d); err != nil {
-			return fmt.Errorf("当前证书不包含域名 %s，请先申请覆盖全部域名的新证书", d)
-		}
-	}
-	return nil
-}
-
 // applySiteSSL 用已安装的证书重新生成站点配置并启用 443。
 func (s *Server) applySiteSSL(domain string) error {
 	var site store.Site
@@ -674,8 +628,18 @@ func (s *Server) handleSSLRenew(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, CodeBadRequest, err.Error())
 		return
 	}
+	var certDomains []string
+	_ = s.Store.View(func(st *store.State) error {
+		if c := store.FindCert(st, req.Domain); c != nil {
+			certDomains = append([]string(nil), c.Domains...)
+		}
+		return nil
+	})
+	if len(certDomains) == 0 {
+		certDomains = []string{req.Domain}
+	}
 	cur := s.current(r)
-	log, expire, err := s.SSL.Renew(req.Domain, req.Force)
+	log, expire, err := s.SSL.RenewDomains(req.Domain, certDomains, req.Force)
 	if err != nil {
 		_ = s.Store.Update(func(state *store.State) error {
 			if c := store.FindCert(state, req.Domain); c != nil {
