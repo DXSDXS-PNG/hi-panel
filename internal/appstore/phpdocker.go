@@ -366,7 +366,7 @@ func phpDockerfile(version string, exts []string) string {
 		apt = append(apt, "libmagickwand-dev")
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "FROM php:%s-fpm\n", version)
+	fmt.Fprintf(&b, "FROM docker.io/library/php:%s-fpm\n", version)
 	b.WriteString("RUN usermod -u 1000 www-data && groupmod -g 1000 www-data\n")
 	b.WriteString("RUN set -eux; \\\n")
 	b.WriteString("    . /etc/os-release; \\\n")
