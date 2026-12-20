@@ -299,7 +299,7 @@ func isAppType(t string) bool {
 	return false
 }
 
-// siteNames 返回 Nginx server_name 使用的域名列表。
+// siteNames 返回 Nginx server_name 使用的域名列表；不自动附加 www。
 func siteNames(p Params) []string {
 	primary := strings.ToLower(strings.TrimSpace(p.Domain))
 	out := []string{primary}
@@ -309,12 +309,6 @@ func siteNames(p Params) []string {
 		if d != "" && !seen[d] {
 			seen[d] = true
 			out = append(out, d)
-		}
-	}
-	if len(p.Domains) == 0 && !strings.HasPrefix(primary, "www.") {
-		w := "www." + primary
-		if !seen[w] {
-			out = append(out, w)
 		}
 	}
 	return out
