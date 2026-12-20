@@ -52,6 +52,7 @@ curl -fsSL https://github.com/DXSDXS-PNG/hi-panel/releases/latest/download/unins
 - 备份：文件 + 数据库、定时备份、恢复前快照
 - 安全：登录审计、文件完整性、白名单、隔离、AI 分析
 - 进程与服务、计划任务、日志、网页终端
+- 远程工具：Windows `hi.exe`，服务器列表、SSH 终端、SFTP 文件管理
 - 移动端适配
 
 ## 构建
@@ -61,6 +62,9 @@ git clone https://github.com/DXSDXS-PNG/hi-panel.git
 cd hi-panel
 go test ./...
 bash scripts/build.sh
+
+# Windows 远程工具
+go build -ldflags "-H=windowsgui" -o hi.exe ./cmd/hi
 ```
 
 ## 文档
