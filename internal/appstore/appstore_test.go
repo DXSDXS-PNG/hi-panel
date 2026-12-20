@@ -60,7 +60,7 @@ func TestPHPExtensionNormalization(t *testing.T) {
 
 func TestPHPDockerfile(t *testing.T) {
 	df := phpDockerfile("8.3", []string{"pdo_mysql", "gd", "redis"})
-	for _, want := range []string{"FROM php:8.3-fpm", "docker-php-ext-install", "docker-php-ext-configure gd", "pecl install redis"} {
+	for _, want := range []string{"FROM docker.io/library/php:8.3-fpm", "docker-php-ext-install", "docker-php-ext-configure gd", "pecl install redis"} {
 		if !strings.Contains(df, want) {
 			t.Errorf("dockerfile missing %q:\n%s", want, df)
 		}
