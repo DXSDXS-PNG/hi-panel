@@ -118,8 +118,8 @@ func cleanList(items []string) []string {
 	return out
 }
 
-// normalizeSiteDomains 返回主域名 + 去重后的附加域名；未填写附加域名时默认带 www。
-func normalizeSiteDomains(primary string, aliases []string, addWWW bool) ([]string, error) {
+// normalizeSiteDomains 返回主域名 + 去重后的附加域名；不会自动附加 www。
+func normalizeSiteDomains(primary string, aliases []string) ([]string, error) {
 	primary = strings.ToLower(strings.TrimSpace(primary))
 	if err := sites.ValidateDomain(primary); err != nil {
 		return nil, err
@@ -139,9 +139,6 @@ func normalizeSiteDomains(primary string, aliases []string, addWWW bool) ([]stri
 			out = append(out, d)
 		}
 	}
-	if addWWW && len(out) == 1 && !strings.HasPrefix(primary, "www.") {
-		out = append(out, "www."+primary)
-	}
 	return out, nil
 }
 
@@ -152,7 +149,7 @@ func (s *Server) handleSiteCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	req.Domain = strings.ToLower(strings.TrimSpace(req.Domain))
-	domains, err := normalizeSiteDomains(req.Domain, req.Domains, true)
+	domains, err := normalizeSiteDomains(req.Domain, req.Domains)
 	if err != nil {
 		fail(w, http.StatusBadRequest, CodeBadRequest, err.Error())
 		return
@@ -251,7 +248,7 @@ func (s *Server) handleSiteUpdate(w http.ResponseWriter, r *http.Request) {
 	if len(req.Domains) == 0 {
 		req.Domains = store.SiteDomains(&site)
 	}
-	domains, err := normalizeSiteDomains(req.Domain, req.Domains, false)
+	domains, err := normalizeSiteDomains(req.Domain, req.Domains)
 	if err != nil {
 		fail(w, http.StatusBadRequest, CodeBadRequest, err.Error())
 		return
@@ -281,20 +278,11 @@ func (s *Server) handleSiteUpdate(w http.ResponseWriter, r *http.Request) {
 	}
 	certPath, keyPath := "", ""
 	sslOn := false
-	sslDisableReason := ""
 	if site.SSL {
 		certPath = filepath.Join(s.SSL.CertDir(), req.Domain, "fullchain.pem")
 		keyPath = filepath.Join(s.SSL.CertDir(), req.Domain, "key.pem")
 		if _, err := os.Stat(certPath); err == nil {
 			sslOn = true
-		}
-	}
-	if sslOn {
-		if err := certCoversDomains(certPath, domains); err != nil {
-			sslOn = false
-			certPath = ""
-			keyPath = ""
-			sslDisableReason = err.Error()
 		}
 	}
 	p := req.params(sslOn, certPath, keyPath)
@@ -325,9 +313,6 @@ func (s *Server) handleSiteUpdate(w http.ResponseWriter, r *http.Request) {
 		return nil
 	})
 	msg := "站点配置已更新"
-	if sslDisableReason != "" {
-		msg = "站点已更新，HTTPS 已关闭：" + sslDisableReason + "；请重新申请覆盖全部域名的证书"
-	}
 	okMsg(w, msg, map[string]any{"message": msg})
 }
 
