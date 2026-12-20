@@ -47,12 +47,14 @@ export async function render(root) {
 
 async function load(notify = false) {
   try {
-    const [apps, php] = await Promise.all([
+    const [apps, php, db] = await Promise.all([
       api.apps(),
       api.phpApps().catch(() => null),
+      api.dbApps().catch(() => null),
     ]);
     data = apps;
     phpData = php;
+    dbData = db;
     renderNotice();
     renderSummary();
     renderGrid();
@@ -69,9 +71,12 @@ function renderNotice() {
     parts.push(notice('warn', '未检测到 apt / dnf / yum，不能自动安装。'));
   }
   if (phpData && !phpData.docker?.available) {
-    parts.push(notice('warn', esc(phpData.docker?.message || 'Docker 不可用')));
+    parts.push(notice('warn', `${esc(phpData.docker?.message || 'Docker 未安装')} <button class="btn btn-primary btn-sm" type="button" data-install-docker>安装 Docker</button>`));
   }
   box.innerHTML = parts.join('');
+  box.querySelectorAll('[data-install-docker]').forEach((b) => {
+    b.addEventListener('click', () => startDockerInstall());
+  });
 }
 
 function renderSummary() {
@@ -168,7 +173,7 @@ function appCard(app) {
 function renderPHPManagerHTML() {
   if (!phpData) return notice('warn', 'PHP 接口不可用。');
   if (!phpData.docker?.available) {
-    return notice('warn', esc(phpData.docker?.message || 'Docker 不可用'));
+    return notice('warn', `${esc(phpData.docker?.message || 'Docker 未安装')} <button class="btn btn-primary btn-sm" type="button" data-install-docker>安装 Docker</button>`);
   }
   const runtimes = phpData.runtimes || [];
   if (!runtimes.length) {
@@ -220,9 +225,8 @@ async function openDBManager() {
       control('mariadb', b.dataset.systemDb);
     });
   });
-  body.querySelector('[data-db-terminal]')?.addEventListener('click', () => {
-    m.close();
-    location.hash = '#/terminal';
+  body.querySelectorAll('[data-install-docker]').forEach((b) => {
+    b.addEventListener('click', () => startDockerInstall(() => { m.close(); openDBManager(); }));
   });
 }
 
@@ -248,11 +252,10 @@ function dbManagerHtml(app) {
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
       ${app.can_control ? `<button class="btn btn-ghost btn-sm" data-system-db="${app.status === 'running' ? 'stop' : 'start'}">${icon(app.status === 'running' ? 'pause' : 'play', 13)} ${app.status === 'running' ? '停止' : '启动'}</button>` : ''}
       ${app.can_control && app.status === 'running' ? `<button class="btn btn-ghost btn-sm" data-system-db="restart">${icon('refresh', 13)} 重启</button>` : ''}
-      <button class="btn btn-ghost btn-sm" data-db-terminal>${icon('terminal', 13)} 终端</button>
     </div>
     <div style="margin-top:18px;padding-top:14px;border-top:1px solid var(--line)">
       <div style="display:flex;align-items:center;gap:8px"><strong>Docker 数据库</strong></div>
-      ${!docker?.available ? notice('warn', esc(docker?.message || 'Docker 不可用')) : runtimes.length
+      ${!docker?.available ? notice('warn', `Docker 未安装 <button class="btn btn-primary btn-sm" type="button" data-install-docker>安装 Docker</button>`) : runtimes.length
         ? `<div class="table-wrap" style="margin-top:10px"><table class="table">
             <thead><tr><th>版本</th><th>地址</th><th class="hide-sm">容器</th><th>状态</th><th></th></tr></thead>
             <tbody>${rows}</tbody></table></div>`
@@ -289,7 +292,7 @@ async function openDBInstall() {
   }
   const docker = dbData?.docker;
   if (!docker?.available) {
-    toast(docker?.message || 'Docker 不可用', 'warn');
+    startDockerInstall(() => openDBInstall());
     return;
   }
   const images = dbData?.images || [];
@@ -445,6 +448,9 @@ async function refreshPHPManager() {
   phpManager.body.querySelectorAll('[data-php-control]').forEach((b) => {
     b.addEventListener('click', () => controlPHP(b.dataset.phpControl, b.dataset.action, true));
   });
+  phpManager.body.querySelectorAll('[data-install-docker]').forEach((b) => {
+    b.addEventListener('click', () => startDockerInstall(() => refreshPHPManager()));
+  });
 }
 
 async function controlPHP(container, action, fromManager = false) {
@@ -485,6 +491,49 @@ async function control(id, action) {
     if (res?.log) console.debug(res.log);
     await load();
   } catch (err) {
+    toast(err.message, 'error');
+  }
+}
+
+async function startDockerInstall(onDone) {
+  let closed = false;
+  const body = document.createElement('div');
+  body.innerHTML = `<pre class="log-view" id="docker-install-log" style="max-height:340px">正在准备安装 Docker…</pre>`;
+  const m = modal({
+    title: '安装 Docker',
+    size: 'wide',
+    body,
+    footer: [{ label: '关闭', variant: 'btn-ghost' }],
+    onClose: () => { closed = true; },
+  });
+  const pre = body.querySelector('#docker-install-log');
+  try {
+    const res = await api.installDocker();
+    const poll = async () => {
+      if (closed) return;
+      try {
+        const job = await api.appJob(res.job_id);
+        pre.textContent = job.log || '安装中…';
+        pre.scrollTop = pre.scrollHeight;
+        if (job.status === 'running') {
+          setTimeout(poll, 1500);
+          return;
+        }
+        if (job.status === 'success') {
+          toast('Docker 安装完成', 'ok');
+          await load();
+          m.close();
+          if (onDone) onDone();
+        } else {
+          toast('Docker 安装失败，请查看日志', 'error');
+        }
+      } catch (err) {
+        pre.textContent += `\n\n读取任务失败：${err.message}`;
+      }
+    };
+    poll();
+  } catch (err) {
+    pre.textContent = `启动安装失败：${err.message}`;
     toast(err.message, 'error');
   }
 }
@@ -538,7 +587,7 @@ async function openInstall(id) {
 
 function openPHPInstall() {
   if (!phpData?.docker?.available) {
-    toast(phpData?.docker?.message || 'Docker 不可用，请先安装 Docker', 'warn');
+    startDockerInstall(() => openPHPInstall());
     return;
   }
   const versions = phpData.versions || [];
