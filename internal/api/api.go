@@ -156,6 +156,7 @@ func (s *Server) routes() *http.ServeMux {
 	mux.Handle("POST /api/databases/backup", s.authed(s.handleDatabaseBackup))
 	mux.Handle("GET /api/databases/download", s.authed(s.handleDatabaseDownload))
 	mux.Handle("POST /api/apps/install", s.authed(s.handleAppInstall))
+	mux.Handle("POST /api/apps/docker/install", s.authed(s.handleDockerInstall))
 	mux.Handle("GET /api/apps/job", s.authed(s.handleAppJob))
 	mux.Handle("POST /api/apps/control", s.authed(s.handleAppControl))
 	mux.Handle("GET /api/apps/php", s.authed(s.handlePHP))
