@@ -112,6 +112,17 @@ func (s *Server) handleAppInstall(w http.ResponseWriter, r *http.Request) {
 	okMsg(w, "安装任务已开始", map[string]any{"job_id": job.ID})
 }
 
+func (s *Server) handleDockerInstall(w http.ResponseWriter, r *http.Request) {
+	job, err := s.Apps.StartDockerInstall()
+	cur := s.current(r)
+	s.auditWrite(cur.user.Username, "docker_install", "docker", r, err)
+	if err != nil {
+		fail(w, http.StatusBadRequest, CodeCommand, err.Error())
+		return
+	}
+	okMsg(w, "Docker 安装任务已开始", map[string]any{"job_id": job.ID})
+}
+
 func (s *Server) handleAppJob(w http.ResponseWriter, r *http.Request) {
 	id := strings.TrimSpace(r.URL.Query().Get("id"))
 	if id == "" {
