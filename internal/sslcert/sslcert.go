@@ -109,6 +109,12 @@ func (m *Manager) Issue(domain, method, webroot string) (certPath, keyPath strin
 
 // IssueDomains 申请一张包含多个域名（SAN）的证书，第一个域名作为主域名。
 func (m *Manager) IssueDomains(domains []string, method, webroot string) (certPath, keyPath string, expire time.Time, log string, err error) {
+	return m.IssueDomainsTo("", domains, method, webroot)
+}
+
+// IssueDomainsTo 申请证书，但把证书文件安装到 target 域名目录。
+// 用于站点证书：即使只勾选了附加域名，证书文件也统一放在站点主域名目录下。
+func (m *Manager) IssueDomainsTo(target string, domains []string, method, webroot string) (certPath, keyPath string, expire time.Time, log string, err error) {
 	if ok, msg := m.Available(); !ok {
 		return "", "", time.Time{}, "", errors.New(msg)
 	}
@@ -128,7 +134,11 @@ func (m *Manager) IssueDomains(domains []string, method, webroot string) (certPa
 	if len(names) == 0 {
 		return "", "", time.Time{}, "", errors.New("至少需要一个域名")
 	}
-	domain := names[0]
+	acmeDomain := names[0]
+	target = strings.ToLower(strings.TrimSpace(target))
+	if target == "" {
+		target = acmeDomain
+	}
 	if webroot == "" {
 		webroot = m.cfg.Webroot
 	}
@@ -166,7 +176,7 @@ func (m *Manager) IssueDomains(domains []string, method, webroot string) (certPa
 		return "", "", time.Time{}, log, fmt.Errorf("证书申请失败：%s", acmeHint(res.Stdout+res.Stderr))
 	}
 
-	dir := filepath.Join(m.certDir, domain)
+	dir := filepath.Join(m.certDir, target)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return "", "", time.Time{}, log, err
 	}
@@ -177,7 +187,7 @@ func (m *Manager) IssueDomains(domains []string, method, webroot string) (certPa
 		reloadCmd = "nginx -s reload"
 	}
 	install := svc.Run(context.Background(), 60*time.Second, acme,
-		"--install-cert", "-d", domain, "--ecc",
+		"--install-cert", "-d", acmeDomain, "--ecc",
 		"--key-file", keyPath,
 		"--fullchain-file", certPath,
 		"--reloadcmd", reloadCmd)
@@ -193,14 +203,36 @@ func (m *Manager) IssueDomains(domains []string, method, webroot string) (certPa
 	return certPath, keyPath, expire, log, nil
 }
 
-// Renew 续签证书。force=true 时忽略 30 天剩余期限限制。
+// Renew 续签单域名证书。force=true 时忽略 30 天剩余期限限制。
 func (m *Manager) Renew(domain string, force bool) (log string, expire time.Time, err error) {
+	return m.RenewDomains(domain, []string{domain}, force)
+}
+
+// RenewDomains 续签多域名证书；target 是证书文件安装目录，domains 是证书第一域名（acme 标识）。
+func (m *Manager) RenewDomains(target string, domains []string, force bool) (log string, expire time.Time, err error) {
 	if ok, msg := m.Available(); !ok {
 		return "", time.Time{}, errors.New(msg)
 	}
-	domain = strings.ToLower(strings.TrimSpace(domain))
+	seen := map[string]bool{}
+	var names []string
+	for _, d := range domains {
+		d = strings.ToLower(strings.TrimSpace(d))
+		if d == "" || seen[d] {
+			continue
+		}
+		seen[d] = true
+		names = append(names, d)
+	}
+	if len(names) == 0 {
+		return "", time.Time{}, errors.New("证书域名列表为空")
+	}
+	acmeDomain := names[0]
+	target = strings.ToLower(strings.TrimSpace(target))
+	if target == "" {
+		target = acmeDomain
+	}
 	acme := m.AcmePath()
-	args := []string{"--renew", "-d", domain, "--ecc"}
+	args := []string{"--renew", "-d", acmeDomain, "--ecc"}
 	if force {
 		args = append(args, "--force")
 	}
@@ -210,10 +242,10 @@ func (m *Manager) Renew(domain string, force bool) (log string, expire time.Time
 		return log, time.Time{}, fmt.Errorf("续签失败：%s", acmeHint(res.Stdout+res.Stderr))
 	}
 	// 续签后重新安装一次，确保面板目录里是最新证书
-	certPath := filepath.Join(m.certDir, domain, "fullchain.pem")
-	keyPath := filepath.Join(m.certDir, domain, "key.pem")
+	certPath := filepath.Join(m.certDir, target, "fullchain.pem")
+	keyPath := filepath.Join(m.certDir, target, "key.pem")
 	install := svc.Run(context.Background(), 60*time.Second, acme,
-		"--install-cert", "-d", domain, "--ecc",
+		"--install-cert", "-d", acmeDomain, "--ecc",
 		"--key-file", keyPath, "--fullchain-file", certPath,
 		"--reloadcmd", "nginx -s reload")
 	log += redactAcme(install.Stdout + install.Stderr)
