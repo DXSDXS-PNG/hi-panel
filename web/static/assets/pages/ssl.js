@@ -163,6 +163,9 @@ export async function render(root, ctx) {
           ${domains.map((d) => `<option value="${esc(d.domain)}">${esc(d.domain)}</option>`).join('')}
         </select>
       </label>
+      <div class="field"><span class="label">申请域名（可多选）</span>
+        <div id="iss-domains" style="display:grid;gap:6px"></div>
+      </div>
       <label class="field"><span class="label">验证方式</span>
         <select class="select" id="iss-method">
           <option value="http01">HTTP-01</option>
@@ -180,13 +183,20 @@ export async function render(root, ctx) {
       <div id="iss-log" class="hidden"><pre class="log-view" style="max-height:220px"></pre></div>`;
     const sel = body.querySelector('#iss-domain');
     const rootInput = body.querySelector('#iss-root');
+    const domainBox = body.querySelector('#iss-domains');
     const syncRoot = () => {
       const d = domains.find((x) => x.domain === sel.value);
       rootInput.value = d?.root || '';
     };
-    sel.addEventListener('change', syncRoot);
+    const renderDomainChecks = () => {
+      const d = domains.find((x) => x.domain === sel.value);
+      const list = d?.domains?.length ? d.domains : [sel.value];
+      domainBox.innerHTML = list.map((name) => `<label class="checkbox"><input type="checkbox" value="${esc(name)}" checked /> ${esc(name)}</label>`).join('');
+    };
+    sel.addEventListener('change', () => { syncRoot(); renderDomainChecks(); });
     if (presetDomain) sel.value = presetDomain;
     syncRoot();
+    renderDomainChecks();
 
     const m = modal({
       title: '申请免费证书',
@@ -198,6 +208,11 @@ export async function render(root, ctx) {
           label: '开始申请', variant: 'btn-primary', icon: 'shield',
           onClick: async (close) => {
             const domain = sel.value;
+            const selected = [...domainBox.querySelectorAll('input[type=checkbox]:checked')].map((x) => x.value);
+            if (!selected.length) {
+              toast('请至少选择一个域名', 'warn');
+              return false;
+            }
             const method = body.querySelector('#iss-method').value;
             const ca = body.querySelector('#iss-ca').value;
             const webroot = rootInput.value.trim();
@@ -216,7 +231,7 @@ export async function render(root, ctx) {
               } catch { /* 忽略 */ }
             }, 800);
             try {
-              const res = await api.issueSSL(domain, method, ca, webroot);
+              const res = await api.issueSSL(domain, method, ca, webroot, selected);
               stopped = true;
               clearInterval(poll);
               pre.textContent = `✅ ${res.days_left} 天后到期（${fmtDate(res.expire_at)}）${res.warning ? '\n\n' + res.warning : ''}\n\n${res.log || ''}`;
