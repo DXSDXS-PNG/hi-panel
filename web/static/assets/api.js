@@ -176,6 +176,7 @@ export const api = {
   dropDatabase: (container, name) => request('/api/databases/drop', { method: 'POST', body: { container, name } }),
   backupDatabase: (container, name) => request('/api/databases/backup', { method: 'POST', body: { container, name } }),
   installApp: (id) => request('/api/apps/install', { method: 'POST', body: { id } }),
+  installDocker: () => request('/api/apps/docker/install', { method: 'POST', body: {} }),
   appJob: (id) => request(`/api/apps/job?id=${encodeURIComponent(id)}`),
   appHistory: () => request('/api/apps/history'),
   controlApp: (id, action) => request('/api/apps/control', { method: 'POST', body: { id, action } }),
