@@ -177,11 +177,22 @@ export async function render(root, ctx) {
       document.getElementById('btn-up').disabled = !parent;
       lastPath = cwd;
     } catch (err) {
+      const missing = /no such file or directory/i.test(err.message);
+      const createPath = path || cwd;
       tableBox.innerHTML = emptyState({
         iconName: 'alert', title: '无法打开这个目录', desc: err.message,
-        action: '<button class="btn btn-ghost" data-retry>返回根目录</button>',
+        action: `<button class="btn btn-ghost" data-retry>返回根目录</button>${missing && createPath ? `<button class="btn btn-primary" data-create-dir>创建目录</button>` : ''}`,
       });
       tableBox.querySelector('[data-retry]')?.addEventListener('click', () => load(roots[0] || '/'));
+      tableBox.querySelector('[data-create-dir]')?.addEventListener('click', async () => {
+        try {
+          await api.mkdir(createPath);
+          toast('目录已创建', 'ok');
+          load(createPath);
+        } catch (createErr) {
+          toast(createErr.message, 'error');
+        }
+      });
     } finally {
       busy = false;
     }
@@ -312,27 +323,7 @@ export async function render(root, ctx) {
       toast(err.message, 'error');
       return;
     }
-    const m = modal({
-      title: `编辑 ${entry.name}`,
-      subtitle: `${data.path} · ${fmtBytes(data.size)}${data.truncated ? ' · 文件较大，仅显示前 2MB' : ''}`,
-      size: 'xwide',
-      body: `<textarea class="textarea file-editor" id="file-content" spellcheck="false"></textarea>`,
-      footer: [
-        { label: '取消', variant: 'btn-ghost' },
-        {
-          label: '保存文件', variant: 'btn-primary', icon: 'save',
-          onClick: async (close) => {
-            const content = m.root.querySelector('#file-content').value;
-            await api.fileWrite(entry.path, content);
-            toast('文件已保存');
-            close();
-            load(cwd);
-          },
-        },
-      ],
-    });
-    const ta = m.root.querySelector('#file-content');
-    ta.value = data.content;
+    await openCodeEditor(entry, cwd, data);
   }
 
   async function newDir() {
@@ -608,4 +599,455 @@ function crumbsOf(p) {
 
 function isArchive(name) {
   return /\.(zip|tar|tar\.gz|tgz)$/i.test(name);
+}
+
+/* ---------- 在线代码编辑器 ---------- */
+
+let cmPromise = null;
+const CM_ROOT = '/assets/vendor/codemirror';
+
+function addEditorCss(href) {
+  if ([...document.querySelectorAll('link[rel="stylesheet"]')].some((el) => el.getAttribute('href') === href)) return;
+  const link = document.createElement('link');
+  link.rel = 'stylesheet';
+  link.href = href;
+  document.head.appendChild(link);
+}
+
+function addEditorScript(src) {
+  const abs = new URL(src, location.href).href;
+  if ([...document.scripts].some((el) => el.src === abs)) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = src;
+    script.onload = resolve;
+    script.onerror = () => reject(new Error(`加载编辑器组件失败：${src}`));
+    document.head.appendChild(script);
+  });
+}
+
+async function ensureCodeMirror() {
+  if (window.CodeMirror) return;
+  if (!cmPromise) {
+    cmPromise = (async () => {
+      [
+        'lib/codemirror.css',
+        'addon/dialog/dialog.css',
+        'theme/material-darker.css',
+        '/assets/editor.css',
+      ].forEach((href) => addEditorCss(href.startsWith('/') ? href : `${CM_ROOT}/${href}`));
+      await addEditorScript(`${CM_ROOT}/lib/codemirror.js`);
+      const scripts = [
+        'mode/xml/xml.js',
+        'mode/javascript/javascript.js',
+        'mode/css/css.js',
+        'mode/clike/clike.js',
+        'mode/htmlmixed/htmlmixed.js',
+        'mode/php/php.js',
+        'mode/python/python.js',
+        'mode/go/go.js',
+        'mode/shell/shell.js',
+        'mode/sql/sql.js',
+        'mode/yaml/yaml.js',
+        'mode/markdown/markdown.js',
+        'addon/edit/matchbrackets.js',
+        'addon/edit/closebrackets.js',
+        'addon/selection/active-line.js',
+        'addon/comment/comment.js',
+        'addon/search/searchcursor.js',
+        'addon/dialog/dialog.js',
+        'addon/search/search.js',
+        'addon/search/jump-to-line.js',
+      ];
+      for (const script of scripts) await addEditorScript(`${CM_ROOT}/${script}`);
+    })().catch((err) => {
+      cmPromise = null;
+      throw err;
+    });
+  }
+  await cmPromise;
+}
+
+function editorMode(name) {
+  const ext = (name.split('.').pop() || '').toLowerCase();
+  switch (ext) {
+    case 'html': case 'htm': case 'vue': case 'svelte': return 'htmlmixed';
+    case 'xml': case 'svg': case 'xhtml': return 'xml';
+    case 'js': case 'mjs': case 'cjs': case 'ts': case 'tsx': case 'jsx': return 'javascript';
+    case 'json': return { name: 'javascript', json: true };
+    case 'css': case 'scss': case 'less': return 'css';
+    case 'php': case 'phtml': return 'php';
+    case 'py': return 'python';
+    case 'sh': case 'bash': case 'zsh': return 'shell';
+    case 'sql': return 'sql';
+    case 'yml': case 'yaml': return 'yaml';
+    case 'md': case 'markdown': return 'markdown';
+    case 'go': return 'go';
+    case 'java': case 'c': case 'h': case 'cpp': case 'cc': case 'cs': return 'clike';
+    default: return null;
+  }
+}
+
+function editorLanguage(name) {
+  const mode = editorMode(name);
+  if (mode === 'htmlmixed') return 'HTML';
+  if (mode === 'xml') return 'XML';
+  if (mode === 'css') return 'CSS';
+  if (mode === 'php') return 'PHP';
+  if (mode === 'python') return 'Python';
+  if (mode === 'shell') return 'Shell';
+  if (mode === 'sql') return 'SQL';
+  if (mode === 'yaml') return 'YAML';
+  if (mode === 'markdown') return 'Markdown';
+  if (mode === 'go') return 'Go';
+  if (mode === 'clike') return 'C/C++';
+  if (typeof mode === 'object' && mode?.json) return 'JSON';
+  if (mode === 'javascript') return 'JavaScript';
+  return '纯文本';
+}
+
+async function openCodeEditor(entry, cwd, initialData = null) {
+  try {
+    await ensureCodeMirror();
+  } catch (err) {
+    toast(err.message, 'error');
+    return;
+  }
+  if (document.querySelector('.ce-overlay')) return;
+
+  const overlay = document.createElement('div');
+  overlay.className = 'ce-overlay';
+  overlay.innerHTML = `<div class="ce-window">
+    <div class="ce-titlebar"><strong>在线文本编辑器</strong><button class="ce-close" type="button" data-ce="close" title="关闭">×</button></div>
+    <div class="ce-toolbar">
+      <button class="ce-btn primary" type="button" data-ce="save">${icon('save', 14)} 保存</button>
+      <button class="ce-btn" type="button" data-ce="save-all">${icon('save', 14)} 全部保存</button>
+      <button class="ce-btn" type="button" data-ce="refresh">${icon('refresh', 14)} 刷新</button>
+      <button class="ce-btn" type="button" data-ce="find">${icon('search', 14)} 搜索</button>
+      <button class="ce-btn" type="button" data-ce="replace">替换</button>
+      <button class="ce-btn" type="button" data-ce="goto">跳转行</button>
+      <button class="ce-btn" type="button" data-ce="font-down">A-</button>
+      <button class="ce-btn" type="button" data-ce="font-up">A+</button>
+      <button class="ce-btn" type="button" data-ce="theme">主题</button>
+    </div>
+    <div class="ce-main">
+      <aside class="ce-side">
+        <div class="ce-side-head"><span>目录</span><span>${esc(cwd || '/')}</span></div>
+        <div class="ce-file-list" id="ce-tree"></div>
+      </aside>
+      <section class="ce-work">
+        <div class="ce-tabs" id="ce-tabs"></div>
+        <div class="ce-editors" id="ce-editors"></div>
+      </section>
+    </div>
+    <div class="ce-status"><span class="ce-path" id="ce-status-path"></span><span class="ce-meta" id="ce-status-meta"></span></div>
+  </div>`;
+  document.body.appendChild(overlay);
+
+  const $ce = (sel) => overlay.querySelector(sel);
+  const tabsEl = $ce('#ce-tabs');
+  const editorsEl = $ce('#ce-editors');
+  const treeEl = $ce('#ce-tree');
+  const statusPath = $ce('#ce-status-path');
+  const statusMeta = $ce('#ce-status-meta');
+  const files = new Map();
+  const state = {
+    active: null,
+    theme: 'material-darker',
+    fontSize: 13.5,
+  };
+
+  function activeFile() {
+    return state.active ? files.get(state.active) : null;
+  }
+
+  function updateStatus() {
+    const file = activeFile();
+    if (!file) {
+      statusPath.textContent = '';
+      statusMeta.textContent = '';
+      return;
+    }
+    const pos = file.cm.getCursor();
+    const dirty = file.dirty ? ' · 未保存' : '';
+    const trunc = file.truncated ? ' · 仅显示前 2MB' : '';
+    statusPath.textContent = file.path;
+    statusMeta.textContent = `行 ${pos.line + 1}, 列 ${pos.ch + 1} · ${file.cm.lineCount()} 行 · ${editorLanguage(file.name)} · UTF-8${trunc}${dirty}`;
+  }
+
+  function renderTabs() {
+    tabsEl.innerHTML = [...files.values()].map((file) => `<div class="ce-tab ${file.dirty ? 'dirty' : ''} ${state.active === file.path ? 'active' : ''}" data-tab="${esc(file.path)}">
+      <span class="ce-tab-dirty"></span><span class="ce-tab-name">${esc(file.name)}</span>
+      <button class="ce-tab-close" type="button" data-close-tab="${esc(file.path)}" title="关闭">×</button>
+    </div>`).join('');
+    tabsEl.querySelectorAll('.ce-tab').forEach((tab) => {
+      tab.addEventListener('click', (e) => {
+        if (e.target.closest('[data-close-tab]')) return;
+        activate(tab.dataset.tab);
+      });
+    });
+    tabsEl.querySelectorAll('[data-close-tab]').forEach((btn) => {
+      btn.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        await closeTab(btn.dataset.closeTab);
+      });
+    });
+  }
+
+  function activate(path) {
+    const file = files.get(path);
+    if (!file) return;
+    state.active = path;
+    editorsEl.querySelectorAll('.ce-host').forEach((host) => {
+      host.classList.toggle('active', host === file.host);
+    });
+    renderTabs();
+    requestAnimationFrame(() => {
+      file.cm.refresh();
+      file.cm.focus();
+      updateStatus();
+    });
+  }
+
+  async function openTab(path, name, data = null) {
+    if (files.has(path)) {
+      activate(path);
+      return;
+    }
+    if (!data) {
+      try {
+        data = await api.fileRead(path);
+      } catch (err) {
+        toast(err.message, 'error');
+        return;
+      }
+    }
+    const host = document.createElement('div');
+    host.className = 'ce-host';
+    editorsEl.appendChild(host);
+    const cm = window.CodeMirror(host, {
+      value: data.content,
+      mode: editorMode(name),
+      theme: state.theme,
+      lineNumbers: true,
+      lineWrapping: false,
+      indentUnit: 4,
+      tabSize: 4,
+      indentWithTabs: false,
+      matchBrackets: true,
+      autoCloseBrackets: true,
+      styleActiveLine: true,
+      autofocus: false,
+      extraKeys: {},
+    });
+    const file = {
+      path, name, host, cm, dirty: false,
+      truncated: !!data.truncated, size: data.size || 0,
+    };
+    cm.on('change', () => {
+      if (!file.dirty) {
+        file.dirty = true;
+        renderTabs();
+      }
+      updateStatus();
+    });
+    cm.on('cursorActivity', () => {
+      if (state.active === path) updateStatus();
+    });
+    cm.setOption('extraKeys', {
+      'Ctrl-S': () => saveFile(file),
+      'Cmd-S': () => saveFile(file),
+      'Ctrl-F': () => cm.execCommand('find'),
+      'Cmd-F': () => cm.execCommand('find'),
+    });
+    files.set(path, file);
+    renderTabs();
+    activate(path);
+  }
+
+  async function saveFile(file) {
+    if (!file) return false;
+    try {
+      await api.fileWrite(file.path, file.cm.getValue());
+      file.dirty = false;
+      renderTabs();
+      updateStatus();
+      toast(`已保存 ${file.name}`, 'ok');
+      return true;
+    } catch (err) {
+      toast(err.message, 'error');
+      return false;
+    }
+  }
+
+  async function closeTab(path) {
+    const file = files.get(path);
+    if (!file) return;
+    if (file.dirty) {
+      const ok = await confirmDialog({
+        title: '关闭文件', message: `${file.name} 有未保存的修改，关闭会丢失修改。`, confirmText: '关闭', danger: true,
+      });
+      if (!ok) return;
+    }
+    file.host.remove();
+    files.delete(path);
+    if (state.active === path) {
+      const rest = [...files.keys()];
+      state.active = rest.length ? rest[rest.length - 1] : null;
+      if (state.active) activate(state.active);
+    }
+    renderTabs();
+    if (!files.size) {
+      statusPath.textContent = '';
+      statusMeta.textContent = '';
+    } else {
+      updateStatus();
+    }
+  }
+
+  async function closeEditor() {
+    const dirty = [...files.values()].filter((f) => f.dirty);
+    if (dirty.length) {
+      const ok = await confirmDialog({
+        title: '关闭编辑器', message: `${dirty.length} 个文件有未保存修改，确定关闭吗？`, confirmText: '关闭', danger: true,
+      });
+      if (!ok) return;
+    }
+    overlay.remove();
+  }
+
+  async function refreshCurrent() {
+    const file = activeFile();
+    if (!file) return;
+    if (file.dirty) {
+      const ok = await confirmDialog({
+        title: '刷新文件', message: `${file.name} 有未保存修改，刷新会丢失修改。`, confirmText: '刷新', danger: true,
+      });
+      if (!ok) return;
+    }
+    try {
+      const data = await api.fileRead(file.path);
+      file.cm.setValue(data.content);
+      file.cm.clearHistory();
+      file.dirty = false;
+      file.truncated = !!data.truncated;
+      file.size = data.size || 0;
+      renderTabs();
+      updateStatus();
+      toast('已从服务器刷新', 'ok');
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  }
+
+  function runEditorCommand(command) {
+    const file = activeFile();
+    if (!file) {
+      toast('请先打开一个文件', 'warn');
+      return;
+    }
+    file.cm.focus();
+    try {
+      file.cm.execCommand(command);
+    } catch (err) {
+      toast(`编辑器命令不可用：${err.message}`, 'error');
+    }
+  }
+
+  function changeFont(delta) {
+    state.fontSize = Math.max(11, Math.min(22, state.fontSize + delta));
+    files.forEach((file) => {
+      file.cm.getWrapperElement().style.fontSize = `${state.fontSize}px`;
+      file.cm.refresh();
+    });
+  }
+
+  function toggleTheme() {
+    state.theme = state.theme === 'material-darker' ? 'default' : 'material-darker';
+    files.forEach((file) => file.cm.setOption('theme', state.theme));
+    updateStatus();
+  }
+
+  async function loadTree(dir, container) {
+    let data;
+    try {
+      data = await api.files(dir);
+    } catch (err) {
+      const errEl = document.createElement('div');
+      errEl.className = 'ce-tree-empty';
+      errEl.textContent = err.message;
+      container.appendChild(errEl);
+      return false;
+    }
+    const items = (data.entries || []).slice().sort((a, b) => {
+      if (a.dir !== b.dir) return a.dir ? -1 : 1;
+      return a.name.localeCompare(b.name);
+    });
+    if (!items.length) {
+      const empty = document.createElement('div');
+      empty.className = 'ce-tree-empty';
+      empty.textContent = '目录为空';
+      container.appendChild(empty);
+      return true;
+    }
+    for (const item of items) {
+      if (item.dir) {
+        const wrap = document.createElement('div');
+        const row = document.createElement('div');
+        row.className = 'ce-tree-row';
+        row.innerHTML = `<span class="ce-arrow">▸</span><span class="ce-ficon">▸</span><span class="ce-fname">${esc(item.name)}</span>`;
+        const children = document.createElement('div');
+        children.className = 'ce-tree-children';
+        children.hidden = true;
+        row.addEventListener('click', async () => {
+          if (children.hidden) {
+            if (!children.dataset.loaded) {
+              const ok = await loadTree(item.path, children);
+              if (!ok) return;
+              children.dataset.loaded = '1';
+            }
+            children.hidden = false;
+            row.querySelector('.ce-arrow').textContent = '▾';
+          } else {
+            children.hidden = true;
+            row.querySelector('.ce-arrow').textContent = '▸';
+          }
+        });
+        wrap.append(row, children);
+        container.appendChild(wrap);
+      } else {
+        const row = document.createElement('div');
+        row.className = 'ce-tree-row file';
+        row.innerHTML = `<span class="ce-ficon">·</span><span class="ce-fname">${esc(item.name)}</span>`;
+        row.title = item.path;
+        row.addEventListener('click', () => openTab(item.path, item.name));
+        container.appendChild(row);
+      }
+    }
+    return true;
+  }
+
+  overlay.querySelectorAll('[data-ce]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const action = btn.dataset.ce;
+      if (action === 'save') await saveFile(activeFile());
+      else if (action === 'save-all') {
+        let ok = 0;
+        for (const file of [...files.values()]) {
+          if (file.dirty && await saveFile(file)) ok++;
+        }
+        if (ok) toast(`已保存 ${ok} 个文件`, 'ok');
+      } else if (action === 'refresh') await refreshCurrent();
+      else if (action === 'find') runEditorCommand('find');
+      else if (action === 'replace') runEditorCommand('replace');
+      else if (action === 'goto') runEditorCommand('jumpToLine');
+      else if (action === 'font-down') changeFont(-1);
+      else if (action === 'font-up') changeFont(1);
+      else if (action === 'theme') toggleTheme();
+      else if (action === 'close') await closeEditor();
+    });
+  });
+
+  await loadTree(cwd || '/', treeEl);
+  await openTab(entry.path, entry.name, initialData);
 }
