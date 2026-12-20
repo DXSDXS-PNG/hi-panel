@@ -36,7 +36,10 @@ func (s *Server) certJanitor(ctx context.Context) {
 }
 
 func (s *Server) renewDueCerts() {
-	type job struct{ domain string }
+	type job struct {
+		domain  string
+		domains []string
+	}
 	var jobs []job
 	_ = s.Store.View(func(st *store.State) error {
 		for _, c := range st.Certs {
@@ -46,7 +49,11 @@ func (s *Server) renewDueCerts() {
 			if c.ExpireAt.IsZero() || time.Until(c.ExpireAt) > 30*24*time.Hour {
 				continue
 			}
-			jobs = append(jobs, job{domain: c.Domain})
+			domains := append([]string(nil), c.Domains...)
+			if len(domains) == 0 {
+				domains = []string{c.Domain}
+			}
+			jobs = append(jobs, job{domain: c.Domain, domains: domains})
 		}
 		return nil
 	})
@@ -63,7 +70,7 @@ func (s *Server) renewDueCerts() {
 	}
 	for _, j := range jobs {
 		log.Printf("[cert] 开始自动续签 %s", j.domain)
-		logText, expire, err := s.SSL.Renew(j.domain, false)
+		logText, expire, err := s.SSL.RenewDomains(j.domain, j.domains, false)
 		_ = logText
 		now := time.Now()
 		_ = s.Store.Update(func(st *store.State) error {
