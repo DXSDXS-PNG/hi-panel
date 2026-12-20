@@ -52,11 +52,11 @@ type DockerStatus struct {
 // DockerStatus 检查 docker CLI 与 daemon。
 func (m *Manager) DockerStatus(ctx context.Context) DockerStatus {
 	if !svc.Available("docker") {
-		return DockerStatus{Available: false, Message: "未检测到 docker 命令。请先在服务器安装 Docker，或使用系统包安装 PHP。"}
+		return DockerStatus{Available: false, Message: "Docker 未安装"}
 	}
 	res := svc.Run(ctx, 8*time.Second, "docker", "info")
 	if res.Failed() {
-		return DockerStatus{Available: false, Message: "Docker 已安装但 daemon 不可用：" + firstLine(res.Message())}
+		return DockerStatus{Available: false, Message: "Docker 未运行"}
 	}
 	return DockerStatus{Available: true}
 }
