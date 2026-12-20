@@ -1,5 +1,10 @@
 # 更新日志
 
+## v0.1.10
+
+- **Docker 镜像**：数据库和 PHP 镜像改用完整地址 `docker.io/library/...`，修复 Podman 兼容模式下 `short-name resolution` 拉取失败。
+- **安装脚本**：RHEL 系系统优先尝试 Docker CE，避免默认装成 Podman 的 docker 兼容命令。
+
 ## v0.1.9
 
 - **安装脚本**：默认一并安装并启动 Docker，可用 `--no-docker` 跳过。
