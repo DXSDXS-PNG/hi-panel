@@ -102,10 +102,10 @@ func (m *Manager) runDockerInstall(job *Job) {
 			"export DEBIAN_FRONTEND=noninteractive; apt-get update -qq; apt-get install -y -qq docker.io")
 	case "dnf":
 		res = svc.RunShell(context.Background(), 15*time.Minute,
-			"dnf install -y -q docker || dnf install -y -q docker-ce")
+			"dnf install -y -q docker-ce docker-ce-cli containerd.io || dnf install -y -q docker")
 	case "yum":
 		res = svc.RunShell(context.Background(), 15*time.Minute,
-			"yum install -y -q docker || yum install -y -q docker-ce")
+			"yum install -y -q docker-ce docker-ce-cli containerd.io || yum install -y -q docker")
 	}
 	logf("%s\n", joined(res))
 	if res.Failed() {
