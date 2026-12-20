@@ -22,6 +22,7 @@
 #   --platform URL      平台地址（可选）
 #   --email EMAIL       证书联系邮箱；用于 acme.sh 注册 CA
 #   --no-nginx          不自动安装 Nginx
+#   --no-docker         不自动安装 Docker
 #   --open-firewall     自动放行面板端口（ufw / firewalld）
 #   --force             即使检测到已安装也强制覆盖二进制
 #   -h, --help          显示帮助
@@ -52,6 +53,7 @@ TOKEN=""
 PLATFORM=""
 ACME_EMAIL=""
 WITH_NGINX=1
+WITH_DOCKER=1
 OPEN_FIREWALL=0
 FORCE=0
 PUBLIC_IP_OVERRIDE=""
@@ -95,6 +97,7 @@ Hi Panel · 一键安装脚本
   --email EMAIL       证书联系邮箱；用于 acme.sh 注册 CA
   --public-ip IP      手动指定面板展示用的公网 IP
   --no-nginx          不自动安装 Nginx
+  --no-docker         不自动安装 Docker
   --open-firewall     自动放行面板端口（ufw / firewalld）
   --force             即使检测到已安装也强制覆盖二进制
   -h, --help          显示帮助
@@ -120,6 +123,7 @@ while [ $# -gt 0 ]; do
     --email) [ $# -ge 2 ] || die "参数 --email 缺少值"; ACME_EMAIL="$2"; shift 2 ;;
     --public-ip) [ $# -ge 2 ] || die "参数 --public-ip 缺少值"; PUBLIC_IP_OVERRIDE="$2"; shift 2 ;;
     --no-nginx) WITH_NGINX=0; shift ;;
+    --no-docker) WITH_DOCKER=0; shift ;;
     --open-firewall) OPEN_FIREWALL=1; shift ;;
     --force) FORCE=1; shift ;;
     *) die "未知参数：$1（用 --help 查看用法）" ;;
@@ -336,8 +340,8 @@ if [ "$OPEN_FIREWALL" -eq 1 ]; then
   fi
 fi
 
-# ---------- 5. Nginx ----------
-step 5 "检查 Nginx（用于网站管理）"
+# ---------- 5. Nginx 与 Docker ----------
+step 5 "检查 Nginx 与 Docker"
 if command -v nginx >/dev/null 2>&1; then
   ok "Nginx 已安装：$(nginx -v 2>&1 | sed 's/nginx version: //')"
 elif [ "$WITH_NGINX" -eq 0 ]; then
@@ -354,6 +358,61 @@ else
   if command -v nginx >/dev/null 2>&1; then
     systemctl enable --now nginx >/dev/null 2>&1 || true
     ok "Nginx 安装完成"
+  fi
+fi
+
+# Docker：PHP 多版本与数据库图标依赖它；安装面板时默认一起装好。
+if [ "$WITH_DOCKER" -eq 0 ]; then
+  warn "按参数跳过 Docker 安装"
+elif command -v docker >/dev/null 2>&1; then
+  if [ -e /run/systemd/system ]; then
+    systemctl enable --now docker >/dev/null 2>&1 || true
+  fi
+  if docker info >/dev/null 2>&1; then
+    ok "Docker 已安装并运行"
+  else
+    service docker start >/dev/null 2>&1 || true
+    if docker info >/dev/null 2>&1; then
+      ok "Docker 已安装并启动"
+    else
+      warn "Docker 已安装，但服务未能启动，可在应用商店中重试"
+    fi
+  fi
+else
+  info "正在安装 Docker…"
+  case "$PKG" in
+    apt)
+      export DEBIAN_FRONTEND=noninteractive
+      apt-get update -qq >>"$LOG_FILE" 2>&1 || true
+      apt-get install -y -qq docker.io >>"$LOG_FILE" 2>&1 || true
+      ;;
+    dnf)
+      dnf install -y -q docker >>"$LOG_FILE" 2>&1 || dnf install -y -q docker-ce >>"$LOG_FILE" 2>&1 || true
+      ;;
+    yum)
+      yum install -y -q docker >>"$LOG_FILE" 2>&1 || yum install -y -q docker-ce >>"$LOG_FILE" 2>&1 || true
+      ;;
+  esac
+  if ! command -v docker >/dev/null 2>&1; then
+    info "系统软件源安装失败，尝试 Docker 官方脚本（阿里云镜像）…"
+    if curl -fsSL --connect-timeout 10 --max-time 30 https://get.docker.com -o /tmp/get-docker.sh >>"$LOG_FILE" 2>&1; then
+      sh /tmp/get-docker.sh --mirror Aliyun >>"$LOG_FILE" 2>&1 || true
+      rm -f /tmp/get-docker.sh
+    fi
+  fi
+  if command -v docker >/dev/null 2>&1; then
+    if [ -e /run/systemd/system ]; then
+      systemctl enable --now docker >>"$LOG_FILE" 2>&1 || true
+    else
+      service docker start >>"$LOG_FILE" 2>&1 || true
+    fi
+    if docker info >/dev/null 2>&1; then
+      ok "Docker 安装完成并已启动"
+    else
+      warn "Docker 已安装，但服务未能启动，可在应用商店中重试"
+    fi
+  else
+    warn "Docker 安装失败，可在面板「应用商店」里点击安装 Docker 重试"
   fi
 fi
 
