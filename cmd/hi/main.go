@@ -360,7 +360,9 @@ func (a *App) handleServers(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *App) handleServerDelete(w http.ResponseWriter, r *http.Request) {
-	var req struct{ ID string `json:"id"` }
+	var req struct {
+		ID string `json:"id"`
+	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 16<<10)).Decode(&req); err != nil {
 		writeErr(w, http.StatusBadRequest, "请求格式不正确")
 		return
@@ -390,7 +392,9 @@ func (a *App) handleConnect(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *App) handleDisconnect(w http.ResponseWriter, r *http.Request) {
-	var req struct{ Session string `json:"session"` }
+	var req struct {
+		Session string `json:"session"`
+	}
 	_ = json.NewDecoder(io.LimitReader(r.Body, 16<<10)).Decode(&req)
 	a.manager.closeSession(req.Session)
 	writeJSON(w, map[string]any{"ok": true})
