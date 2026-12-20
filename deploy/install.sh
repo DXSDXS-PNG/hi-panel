@@ -387,10 +387,10 @@ else
       apt-get install -y -qq docker.io >>"$LOG_FILE" 2>&1 || true
       ;;
     dnf)
-      dnf install -y -q docker >>"$LOG_FILE" 2>&1 || dnf install -y -q docker-ce >>"$LOG_FILE" 2>&1 || true
+      dnf install -y -q docker-ce docker-ce-cli containerd.io >>"$LOG_FILE" 2>&1 || dnf install -y -q docker >>"$LOG_FILE" 2>&1 || true
       ;;
     yum)
-      yum install -y -q docker >>"$LOG_FILE" 2>&1 || yum install -y -q docker-ce >>"$LOG_FILE" 2>&1 || true
+      yum install -y -q docker-ce docker-ce-cli containerd.io >>"$LOG_FILE" 2>&1 || yum install -y -q docker >>"$LOG_FILE" 2>&1 || true
       ;;
   esac
   if ! command -v docker >/dev/null 2>&1; then
