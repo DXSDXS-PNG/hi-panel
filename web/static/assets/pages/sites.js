@@ -537,7 +537,7 @@ export async function render(root, ctx) {
     body.style.gap = '12px';
     body.innerHTML = `
       <div id="site-ssl-msg" class="tiny muted"></div>
-      <div class="field"><span class="label">申请域名</span>
+      <div class="field"><span class="label">申请域名（可多选）</span>
         <div style="display:grid;gap:6px">${domains.map((d) => `<label class="checkbox"><input type="checkbox" value="${esc(d)}" checked /> ${esc(d)}</label>`).join('')}</div>
       </div>
       <label class="field"><span class="label">证书机构</span>
@@ -556,8 +556,8 @@ export async function render(root, ctx) {
           label: '开始申请', variant: 'btn-primary', icon: 'shield',
           onClick: async () => {
             const selected = [...body.querySelectorAll('input[type=checkbox]:checked')].map((x) => x.value);
-            if (selected.length !== domains.length) {
-              toast('启用 HTTPS 的证书必须覆盖站点的全部域名', 'warn');
+            if (!selected.length) {
+              toast('请至少选择一个域名', 'warn');
               return false;
             }
             const caSel = body.querySelector('#site-ssl-ca').value;
@@ -604,7 +604,7 @@ export async function render(root, ctx) {
     body.style.display = 'grid';
     body.style.gap = '12px';
     body.innerHTML = `
-      <div class="field"><span class="label">证书覆盖域名（必须全选）</span>
+      <div class="field"><span class="label">证书覆盖域名（可多选）</span>
         <div style="display:grid;gap:6px">${domains.map((d) => `<label class="checkbox"><input type="checkbox" value="${esc(d)}" checked /> ${esc(d)}</label>`).join('')}</div>
       </div>
       <label class="field"><span class="label">证书（PEM，包含完整证书链）</span>
@@ -623,8 +623,8 @@ export async function render(root, ctx) {
           label: '保存并启用', variant: 'btn-primary', icon: 'save',
           onClick: async () => {
             const selected = [...body.querySelectorAll('input[type=checkbox]:checked')].map((x) => x.value);
-            if (selected.length !== domains.length) {
-              toast('证书必须覆盖站点的全部域名', 'warn');
+            if (!selected.length) {
+              toast('请至少选择一个域名', 'warn');
               return false;
             }
             const cert = body.querySelector('#site-cert-pem').value.trim();
