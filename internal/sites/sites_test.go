@@ -63,7 +63,7 @@ func TestRenderStatic(t *testing.T) {
 		Type: "static", Template: "wordpress",
 	}), "\\", "/")
 	for _, want := range []string{
-		"listen 80;", "server_name example.com www.example.com;",
+		"listen 80;", "server_name example.com;",
 		"root /www/wwwroot/example.com;", "try_files $uri $uri/ /index.php?$args;",
 		"access_log /var/log/nginx/example.com.log;",
 	} {
