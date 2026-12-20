@@ -616,18 +616,26 @@ function addEditorCss(href) {
 
 function addEditorScript(src) {
   const abs = new URL(src, location.href).href;
-  if ([...document.scripts].some((el) => el.src === abs)) return Promise.resolve();
+  if ([...document.scripts].some((el) => el.src === abs && el.dataset.cmLoaded === '1')) return Promise.resolve();
   return new Promise((resolve, reject) => {
     const script = document.createElement('script');
     script.src = src;
-    script.onload = resolve;
+    script.onload = () => {
+      script.dataset.cmLoaded = '1';
+      resolve();
+    };
     script.onerror = () => reject(new Error(`加载编辑器组件失败：${src}`));
     document.head.appendChild(script);
   });
 }
 
+function codeMirrorReady() {
+  const cm = window.CodeMirror;
+  return !!(cm && cm.commands && cm.commands.find && cm.commands.replace && cm.commands.jumpToLine);
+}
+
 async function ensureCodeMirror() {
-  if (window.CodeMirror) return;
+  if (codeMirrorReady()) return;
   if (!cmPromise) {
     cmPromise = (async () => {
       [
@@ -773,7 +781,7 @@ async function openCodeEditor(entry, cwd, initialData = null) {
     const dirty = file.dirty ? ' · 未保存' : '';
     const trunc = file.truncated ? ' · 仅显示前 2MB' : '';
     statusPath.textContent = file.path;
-    statusMeta.textContent = `行 ${pos.line + 1}, 列 ${pos.ch + 1} · ${file.cm.lineCount()} 行 · ${editorLanguage(file.name)} · UTF-8${trunc}${dirty}`;
+    statusMeta.textContent = `行 ${pos.line + 1}, 列 ${pos.ch + 1} · ${file.cm.lineCount()} 行 · ${editorLanguage(file.name)} · UTF-8 · ${state.fontSize}px · ${state.theme === 'material-darker' ? 'Material Darker' : 'Base16 Dark'}${trunc}${dirty}`;
   }
 
   function renderTabs() {
@@ -855,6 +863,7 @@ async function openCodeEditor(entry, cwd, initialData = null) {
     cm.on('cursorActivity', () => {
       if (state.active === path) updateStatus();
     });
+    if (!cm.options.search) cm.setOption('search', { bottom: false });
     cm.setOption('extraKeys', {
       'Ctrl-S': () => saveFile(file),
       'Cmd-S': () => saveFile(file),
@@ -961,6 +970,7 @@ async function openCodeEditor(entry, cwd, initialData = null) {
       file.cm.getWrapperElement().style.fontSize = `${state.fontSize}px`;
       file.cm.refresh();
     });
+    updateStatus();
   }
 
   function toggleTheme() {

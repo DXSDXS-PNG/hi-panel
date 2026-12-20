@@ -124,6 +124,9 @@ function authArt() {
           <div class="brand-sub">Linux.Hi.Cn</div>
         </div>
       </div>
+      <div class="auth-hi" aria-hidden="true">
+        <img src="/assets/img/logo.png" alt="" />
+      </div>
     </div>`;
 }
 

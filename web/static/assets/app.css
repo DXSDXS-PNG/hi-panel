@@ -139,6 +139,23 @@ button { cursor: pointer; }
 .auth-brand img { width: 40px; height: 40px; border-radius: 11px; box-shadow: 0 10px 30px rgba(37, 99, 235, 0.45); }
 .auth-brand strong { font-size: 18px; letter-spacing: 0.4px; }
 .auth-brand span { display: block; font-size: 12px; color: #94a3b8; font-weight: 400; letter-spacing: 0.2px; }
+.auth-hi { position: relative; z-index: 1; flex: 1; display: flex; align-items: center; justify-content: center; min-height: 260px; }
+.auth-hi::before {
+  content: "";
+  position: absolute;
+  width: 430px;
+  height: 430px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(59, 130, 246, 0.42), rgba(14, 165, 233, 0.12) 48%, transparent 70%);
+  filter: blur(14px);
+}
+.auth-hi img {
+  position: relative;
+  width: min(300px, 58%);
+  height: auto;
+  border-radius: 58px;
+  box-shadow: 0 32px 90px rgba(37, 99, 235, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
 .auth-hero { position: relative; z-index: 1; max-width: 480px; margin: 40px 0; }
 .auth-hero h1 { font-size: 40px; line-height: 1.18; margin: 0 0 16px; letter-spacing: -0.5px; }
 .auth-hero h1 em { font-style: normal; color: #7dd3fc; }
