@@ -634,6 +634,7 @@ async function ensureCodeMirror() {
         'lib/codemirror.css',
         'addon/dialog/dialog.css',
         'theme/material-darker.css',
+        'theme/base16-dark.css',
         '/assets/editor.css',
       ].forEach((href) => addEditorCss(href.startsWith('/') ? href : `${CM_ROOT}/${href}`));
       await addEditorScript(`${CM_ROOT}/lib/codemirror.js`);
@@ -963,7 +964,7 @@ async function openCodeEditor(entry, cwd, initialData = null) {
   }
 
   function toggleTheme() {
-    state.theme = state.theme === 'material-darker' ? 'default' : 'material-darker';
+    state.theme = state.theme === 'material-darker' ? 'base16-dark' : 'material-darker';
     files.forEach((file) => file.cm.setOption('theme', state.theme));
     updateStatus();
   }
