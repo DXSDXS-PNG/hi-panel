@@ -21,6 +21,7 @@ import * as tasksPage from './pages/tasks.js';
 import * as logsPage from './pages/logs.js';
 import * as terminalPage from './pages/terminal.js';
 import * as settingsPage from './pages/settings.js';
+import { initUpdater } from './updater.js';
 
 const appEl = document.getElementById('app');
 
@@ -359,6 +360,7 @@ function renderShell() {
         </header>
         <main class="content" id="page"></main>
       </div>
+      <button class="update-fab" id="panel-update-fab" type="button" title="检查面板更新">${icon('download', 15)} 检查更新</button>
     </div>`;
 
   shellEl = appEl;
@@ -388,6 +390,7 @@ function renderShell() {
   startTaskPolling();
   route();
   checkSSLBanner();
+  initUpdater();
 }
 
 function stopTaskPolling() {

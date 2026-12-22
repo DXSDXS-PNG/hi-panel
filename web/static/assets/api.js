@@ -91,6 +91,9 @@ export const api = {
   dockerAction: (id, action) => request('/api/system/docker/action', { method: 'POST', body: { id, action, confirm: true } }),
   dockerLogs: (id) => request(`/api/system/docker/logs?id=${encodeURIComponent(id)}`),
   systemInfo: () => request('/api/system/info'),
+  checkUpdate: () => request('/api/system/update/check'),
+  applyUpdate: () => request('/api/system/update/apply', { method: 'POST', body: { confirm: true } }),
+  updateStatus: () => request('/api/system/update/status'),
 
   files: (path) => request(`/api/files?path=${encodeURIComponent(path)}`),
   fileStat: (path) => request(`/api/files/stat?path=${encodeURIComponent(path)}`),
@@ -184,6 +187,10 @@ export const api = {
   phpPort: (port) => request(`/api/apps/php/port?port=${encodeURIComponent(port)}`),
   installPHP: (options) => request('/api/apps/php/install', { method: 'POST', body: options }),
   controlPHP: (container, action) => request('/api/apps/php/control', { method: 'POST', body: { container, action } }),
+  appsCatalog: (refresh = false) => request(`/api/apps/catalog${refresh ? '?refresh=1' : ''}`),
+  installRemoteApp: (options) => request('/api/apps/remote/install', { method: 'POST', body: options }),
+  controlRemoteApp: (id, action) => request('/api/apps/remote/control', { method: 'POST', body: { id, action } }),
+  removeRemoteApp: (id, deleteData = false) => request('/api/apps/remote/remove', { method: 'POST', body: { id, delete_data: deleteData, confirm: true } }),
 
   terminalInfo: () => request('/api/terminal/info'),
 };

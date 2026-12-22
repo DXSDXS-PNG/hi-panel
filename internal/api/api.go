@@ -24,6 +24,7 @@ import (
 	"hellopanel/internal/cronjob"
 	"hellopanel/internal/files"
 	"hellopanel/internal/secevents"
+	"hellopanel/internal/selfupdate"
 	"hellopanel/internal/sites"
 	"hellopanel/internal/sslcert"
 	"hellopanel/internal/store"
@@ -43,6 +44,7 @@ type Server struct {
 	Sites   *sites.Manager
 	SSL     *sslcert.Manager
 	Apps    *appstore.Manager
+	Update  *selfupdate.Manager
 	Cron    *cronjob.Manager
 	Sec     *secevents.Manager
 	Backups *backups.Manager
@@ -80,6 +82,7 @@ func New(cfg *config.Config, cfgPath string, st *store.Store, auditor *store.Aud
 	s.Sites = sites.New(cfg.Nginx, cfg.WebRoot, cfg.AllowedRoots)
 	s.SSL = sslcert.New(cfg.Acme, filepath.Join(cfg.DataDir, "certs"))
 	s.Apps = appstore.New(cfg.DataDir)
+	s.Update = selfupdate.New(cfg.UpdateURL, cfg.DataDir, version)
 	s.Cron = cronjob.New("/etc/cron.d/hello-panel")
 	s.Sec = secevents.New(cfg.DataDir)
 	s.Backups = backups.New(cfg.DataDir)
@@ -155,6 +158,10 @@ func (s *Server) routes() *http.ServeMux {
 	mux.Handle("POST /api/databases/drop", s.authed(s.handleDatabaseDrop))
 	mux.Handle("POST /api/databases/backup", s.authed(s.handleDatabaseBackup))
 	mux.Handle("GET /api/databases/download", s.authed(s.handleDatabaseDownload))
+	mux.Handle("GET /api/apps/catalog", s.authed(s.handleAppsCatalog))
+	mux.Handle("POST /api/apps/remote/install", s.authed(s.handleRemoteInstall))
+	mux.Handle("POST /api/apps/remote/control", s.authed(s.handleRemoteControl))
+	mux.Handle("POST /api/apps/remote/remove", s.authed(s.handleRemoteRemove))
 	mux.Handle("POST /api/apps/install", s.authed(s.handleAppInstall))
 	mux.Handle("POST /api/apps/docker/install", s.authed(s.handleDockerInstall))
 	mux.Handle("GET /api/apps/job", s.authed(s.handleAppJob))
@@ -163,6 +170,9 @@ func (s *Server) routes() *http.ServeMux {
 	mux.Handle("GET /api/apps/php/port", s.authed(s.handlePHPPort))
 	mux.Handle("POST /api/apps/php/install", s.authed(s.handlePHPInstall))
 	mux.Handle("POST /api/apps/php/control", s.authed(s.handlePHPControl))
+	mux.Handle("GET /api/system/update/check", s.authed(s.handleUpdateCheck))
+	mux.Handle("POST /api/system/update/apply", s.authed(s.handleUpdateApply))
+	mux.Handle("GET /api/system/update/status", s.authed(s.handleUpdateStatus))
 	mux.Handle("GET /api/system/info", s.authed(s.handleSystemInfo))
 	mux.Handle("GET /api/security", s.authed(s.handleSecurityGet))
 	mux.Handle("POST /api/security", s.authed(s.handleSecuritySet))

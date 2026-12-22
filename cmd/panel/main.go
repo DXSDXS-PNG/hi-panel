@@ -34,6 +34,7 @@ import (
 	"hellopanel/internal/api"
 	"hellopanel/internal/auth"
 	"hellopanel/internal/config"
+	"hellopanel/internal/selfupdate"
 	"hellopanel/internal/sslcert"
 	"hellopanel/internal/store"
 	"hellopanel/internal/svc"
@@ -71,6 +72,9 @@ func main() {
 		case "doctor":
 			doctorCmd(os.Args[2:])
 			return
+		case "update-apply":
+			updateApplyCmd(os.Args[2:])
+			return
 		case "version", "-v", "--version":
 			fmt.Printf("Hi Panel %s (build %s, commit %s, %s)\n", Version, BuildTime, Commit, runtime.Version())
 			return
@@ -104,6 +108,18 @@ func usage() {
   -listen <地址>   监听地址，例如 0.0.0.0:8888
   -data-dir <目录> 数据目录
 `)
+}
+
+func updateApplyCmd(args []string) {
+	fs := flag.NewFlagSet("update-apply", flag.ExitOnError)
+	source := fs.String("source", "", "下载好的新程序路径")
+	target := fs.String("target", "", "要替换的程序路径")
+	service := fs.String("service", "hello-panel", "systemd 服务名")
+	dataDir := fs.String("data-dir", "/var/lib/hello-panel", "数据目录")
+	_ = fs.Parse(args)
+	if err := selfupdate.ApplyHelper(*source, *target, *service, *dataDir); err != nil {
+		log.Fatalf("[在线升级] %v", err)
+	}
 }
 
 // ---------- serve ----------

@@ -37,6 +37,8 @@ type settingsView struct {
 	AIModel     string `json:"ai_model"`
 	AIKeyMasked string `json:"ai_api_key_masked"`
 	AIHasKey    bool   `json:"ai_has_key"`
+	UpdateURL   string `json:"update_url"`
+	StoreURL    string `json:"store_url"`
 }
 
 func (s *Server) handleSettingsGet(w http.ResponseWriter, r *http.Request) {
@@ -60,6 +62,7 @@ func (s *Server) handleSettingsGet(w http.ResponseWriter, r *http.Request) {
 		InstalledAt: installed, ServerTime: time.Now().Format(time.RFC3339),
 		AIEnabled: s.Cfg.AI.Enabled, AIProvider: s.Cfg.AI.Provider, AIBaseURL: s.Cfg.AI.BaseURL,
 		AIModel: s.Cfg.AI.Model, AIKeyMasked: util.Mask(s.Cfg.AI.APIKey), AIHasKey: s.Cfg.AI.APIKey != "",
+		UpdateURL: s.Cfg.UpdateURL, StoreURL: s.Cfg.StoreURL,
 	}
 	ok(w, v)
 }
@@ -75,6 +78,12 @@ type settingsReq struct {
 	AIModel       *string `json:"ai_model"`
 	AIKey         *string `json:"ai_api_key"`
 	AIClearKey    bool    `json:"ai_clear_key"`
+	UpdateURL     *string `json:"update_url"`
+	StoreURL      *string `json:"store_url"`
+}
+
+func validRemoteURL(value string) bool {
+	return value == "" || strings.HasPrefix(value, "https://") || strings.HasPrefix(value, "http://")
 }
 
 func (s *Server) handleSettingsSave(w http.ResponseWriter, r *http.Request) {
@@ -133,6 +142,34 @@ func (s *Server) handleSettingsSave(w http.ResponseWriter, r *http.Request) {
 		s.Cfg.Platform.Token = token
 	}
 	s.Cfg.AI.Provider = "deepseek"
+	if req.UpdateURL != nil {
+		v := strings.TrimSpace(*req.UpdateURL)
+		if strings.EqualFold(v, "off") {
+			v = ""
+		}
+		if v == "" {
+			v = "https://github.com/DXSDXS-PNG/hi-panel/releases/latest/download/update.json"
+		}
+		if !validRemoteURL(v) {
+			fail(w, http.StatusBadRequest, CodeBadRequest, "更新地址需要以 http:// 或 https:// 开头")
+			return
+		}
+		s.Cfg.UpdateURL = v
+	}
+	if req.StoreURL != nil {
+		v := strings.TrimSpace(*req.StoreURL)
+		if strings.EqualFold(v, "off") {
+			v = ""
+		}
+		if v == "" {
+			v = "https://linux.hi.cn/store/catalog.json"
+		}
+		if !validRemoteURL(v) {
+			fail(w, http.StatusBadRequest, CodeBadRequest, "应用仓库地址需要以 http:// 或 https:// 开头")
+			return
+		}
+		s.Cfg.StoreURL = v
+	}
 	if req.AIEnabled != nil {
 		s.Cfg.AI.Enabled = *req.AIEnabled
 	}

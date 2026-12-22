@@ -698,3 +698,31 @@ code, .code {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
 }
+
+.update-fab {
+  position: fixed;
+  right: 22px;
+  bottom: 22px;
+  z-index: 85;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border: 1px solid #dbe5f3;
+  background: #fff;
+  color: #334155;
+  border-radius: 999px;
+  padding: 9px 15px;
+  font-size: 12.5px;
+  font-weight: 600;
+  box-shadow: 0 12px 30px -12px rgba(15, 23, 42, .35);
+}
+.update-fab:hover { color: #1d4ed8; border-color: #bfdbfe; }
+.update-fab.has-update { color: #fff; background: #2563eb; border-color: #2563eb; }
+.update-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.update-summary > div { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; background: var(--surface-2); }
+.update-summary span { display: block; color: var(--muted); font-size: 11px; margin-bottom: 4px; }
+.update-summary strong { font-size: 13px; word-break: break-word; }
+@media (max-width: 640px) {
+  .update-fab { right: 12px; bottom: 14px; padding: 8px 12px; }
+  .update-summary { grid-template-columns: 1fr; }
+}
