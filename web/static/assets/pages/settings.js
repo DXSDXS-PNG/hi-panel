@@ -77,10 +77,6 @@ export async function render(root, ctx) {
                 <option value="buypass">Buypass</option>
                 <option value="google">Google Trust Services</option>
               </select></label>
-            <label class="field span-2"><span class="label">更新清单地址（留空使用默认，off 关闭）</span>
-              <input class="input mono" id="set-update-url" placeholder="https://.../update.json" /></label>
-            <label class="field span-2"><span class="label">应用仓库地址（留空使用默认，off 关闭）</span>
-              <input class="input mono" id="set-store-url" placeholder="https://linux.hi.cn/store/catalog.json" /></label>
             <div class="field">
               <span class="label">操作</span>
               <button class="btn btn-primary" id="set-save">${icon('save', 15)} 保存设置</button>
@@ -299,8 +295,6 @@ export async function render(root, ctx) {
   document.getElementById('set-name').value = data.panel_name || '';
   document.getElementById('set-email').value = data.acme_email || '';
   document.getElementById('set-ca').value = data.acme_ca || 'letsencrypt';
-  document.getElementById('set-update-url').value = data.update_url || '';
-  document.getElementById('set-store-url').value = data.store_url || '';
   document.getElementById('set-platform').value = data.platform_url || '';
   document.getElementById('set-token').value = data.platform_token_masked || '';
   document.getElementById('platform-badge').innerHTML = data.platform_bound
@@ -436,8 +430,6 @@ export async function render(root, ctx) {
         panel_name: document.getElementById('set-name').value.trim(),
         acme_email: document.getElementById('set-email').value.trim(),
         acme_ca: document.getElementById('set-ca').value,
-        update_url: document.getElementById('set-update-url').value.trim(),
-        store_url: document.getElementById('set-store-url').value.trim(),
       });
       toast('设置已保存');
       const name = document.getElementById('set-name').value.trim();

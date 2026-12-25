@@ -16,7 +16,6 @@ import (
 
 	"hellopanel/internal/auth"
 	"hellopanel/internal/config"
-	"hellopanel/internal/selfupdate"
 	"hellopanel/internal/store"
 	"hellopanel/internal/svc"
 )
@@ -84,16 +83,14 @@ func menuCmd(args []string) {
 		case "9":
 			showPanelLogs()
 		case "10":
-			checkPanelUpdate(reader, *cfgPath)
-		case "11":
 			clearLoginLimits(*cfgPath)
-		case "12":
+		case "11":
 			clearAllSessions(*cfgPath)
 		case "0", "q", "quit", "exit":
 			fmt.Println("已退出 Hi Panel 管理菜单")
 			return
 		default:
-			fmt.Println("无效编号，请输入 0–12")
+			fmt.Println("无效编号，请输入 0–11")
 		}
 	}
 }
@@ -115,9 +112,8 @@ func printHiMenu(cfgPath string) {
 	fmt.Println("  7) 停止面板服务")
 	fmt.Println("  8) 启动面板服务")
 	fmt.Println("  9) 查看面板日志")
-	fmt.Println(" 10) 检查并更新面板")
-	fmt.Println(" 11) 清除登录失败限制")
-	fmt.Println(" 12) 清除全部登录会话")
+	fmt.Println(" 10) 清除登录失败限制")
+	fmt.Println(" 11) 清除全部登录会话")
 	fmt.Println("  0) 退出")
 	fmt.Println("----------------------------------------------")
 }
@@ -582,39 +578,6 @@ func showPanelLogs() {
 		return
 	}
 	fmt.Println(text)
-}
-
-func checkPanelUpdate(reader *bufio.Reader, cfgPath string) {
-	cfg, err := config.Load(cfgPath)
-	if err != nil {
-		fmt.Println("读取配置失败：", err)
-		return
-	}
-	manager := selfupdate.New(cfg.UpdateURL, cfg.DataDir, Version)
-	fmt.Println("正在检查更新…")
-	man, err := manager.Check(context.Background())
-	if err != nil {
-		fmt.Println("检查更新失败：", err)
-		return
-	}
-	fmt.Printf("当前版本：%s\n最新版本：%s\n", Version, man.Version)
-	if !manager.HasUpdate(man) {
-		fmt.Println("当前已经是最新版本")
-		return
-	}
-	fmt.Println("更新说明：")
-	fmt.Println(man.Notes)
-	fmt.Print("是否立即升级？[y/N]: ")
-	line, _ := reader.ReadString('\n')
-	if !strings.EqualFold(strings.TrimSpace(line), "y") && !strings.EqualFold(strings.TrimSpace(line), "yes") {
-		fmt.Println("已取消")
-		return
-	}
-	if err := manager.StartApply(context.Background()); err != nil {
-		fmt.Println("升级失败：", err)
-		return
-	}
-	fmt.Println("升级任务已启动，面板将在替换程序后自动重启")
 }
 
 func clearLoginLimits(cfgPath string) {

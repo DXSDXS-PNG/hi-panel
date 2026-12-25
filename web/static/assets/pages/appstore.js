@@ -10,8 +10,6 @@ let phpData = null;
 let phpManager = null;
 let dbData = null;
 let dbManager = null;
-let remoteData = null;
-let remoteError = '';
 
 export async function render(root) {
   root.innerHTML = `
@@ -21,22 +19,6 @@ export async function render(root) {
       </div>
       <div id="apps-notice"></div>
       <div class="grid grid-2" id="apps-summary"></div>
-
-      <div class="card" id="remote-store-card">
-        <div class="card-head">
-          <div>
-            <h3>应用仓库</h3>
-            <div class="tiny muted" id="remote-source"></div>
-          </div>
-          <div class="tabs" style="display:flex;gap:6px">
-            <button class="btn btn-ghost btn-sm" id="remote-refresh" type="button">${icon('refresh', 14)} 刷新仓库</button>
-          </div>
-        </div>
-        <div class="card-body">
-          <div id="remote-store-notice"></div>
-          <div id="remote-apps" class="grid grid-3"></div>
-        </div>
-      </div>
 
       <div class="card">
         <div class="card-head">
@@ -51,10 +33,6 @@ export async function render(root) {
     </div>`;
 
   document.getElementById('apps-refresh').addEventListener('click', () => load(true));
-  document.getElementById('remote-refresh').addEventListener('click', async () => {
-    await loadRemote(true);
-    if (!remoteError) toast('应用仓库已刷新');
-  });
   if (data) {
     renderNotice();
     renderSummary();
@@ -76,39 +54,9 @@ async function load(notify = false) {
     renderNotice();
     renderSummary();
     renderGrid();
-    await loadRemote();
     if (notify) toast('已刷新');
   } catch (err) {
     document.getElementById('apps-grid').innerHTML = notice('danger', esc(err.message));
-  }
-}
-
-async function loadRemote(force = false) {
-  const noticeBox = document.getElementById('remote-store-notice');
-  const source = document.getElementById('remote-source');
-  const appsBox = document.getElementById('remote-apps');
-  if (!appsBox) return;
-  if (force) {
-    source.textContent = '正在刷新应用仓库…';
-  }
-  try {
-    const res = await api.appsCatalog(force);
-    remoteData = res;
-    remoteError = '';
-    const meta = [];
-    if (res.generated_at) meta.push(`目录更新：${new Date(res.generated_at).toLocaleString()}`);
-    meta.push(`已安装 ${res.installed?.length || 0} 个`);
-    if (res.source) meta.push(res.source);
-    source.textContent = meta.join(' · ');
-    noticeBox.innerHTML = '';
-    renderSummary();
-    renderRemoteApps();
-  } catch (err) {
-    remoteData = null;
-    remoteError = err.message;
-    source.textContent = '';
-    noticeBox.innerHTML = notice('danger', `${esc(err.message)}。应用仓库地址可在面板配置文件的 <code>store_url</code> 中修改。`);
-    appsBox.innerHTML = '';
   }
 }
 
@@ -129,9 +77,8 @@ function renderNotice() {
 
 function renderSummary() {
   const apps = (data.apps || []).map(effectiveApp);
-  const remote = remoteData?.installed || [];
-  const installed = apps.filter((a) => a.installed).length + remote.length;
-  const running = apps.filter((a) => a.status === 'running').length + remote.filter((a) => a.status === 'running').length;
+  const installed = apps.filter((a) => a.installed).length;
+  const running = apps.filter((a) => a.status === 'running').length;
   document.getElementById('apps-summary').innerHTML = `
     <div class="card stat"><div class="stat-top"><div class="stat-icon">${icon('box', 18)}</div><div class="stat-label">已安装</div></div>
       <div class="stat-value">${installed}<small>个</small></div></div>
@@ -733,202 +680,6 @@ function openPHPInstall() {
               portState.textContent = `端口被占用，已改为 ${err.data.suggested_port}`;
             }
             pre.textContent += `\n\n安装失败：${err.message}`;
-            toast(err.message, 'error');
-          }
-          return false;
-        },
-      },
-    ],
-  });
-}
-
-function renderRemoteApps() {
-  const box = document.getElementById('remote-apps');
-  if (!box) return;
-  const apps = remoteData?.apps || [];
-  const installed = remoteData?.installed || [];
-  if (!apps.length) {
-    box.innerHTML = `<div class="empty" style="grid-column:1/-1"><div class="ico">${icon('box', 24)}</div><h4>仓库里还没有应用</h4></div>`;
-    return;
-  }
-  box.innerHTML = apps.map((app) => {
-    const inst = installed.find((x) => x.id === app.id);
-    const hasUpdate = inst && inst.version && inst.version !== app.version;
-    let actions = '';
-    if (inst) {
-      const running = inst.status === 'running';
-      actions += `<button class="btn btn-ghost btn-sm" data-remote-control="${esc(app.id)}" data-action="${running ? 'stop' : 'start'}">${icon(running ? 'pause' : 'play', 13)} ${running ? '停止' : '启动'}</button>`;
-      if (running) actions += `<button class="btn btn-ghost btn-sm" data-remote-control="${esc(app.id)}" data-action="restart">${icon('refresh', 13)} 重启</button>`;
-      if (hasUpdate) actions += `<button class="btn btn-primary btn-sm" data-remote-install="${esc(app.id)}" data-replace="1">${icon('download', 13)} 更新到 ${esc(app.version)}</button>`;
-      actions += `<button class="btn-icon danger" data-remote-remove="${esc(app.id)}" title="删除应用">${icon('trash', 15)}</button>`;
-    } else {
-      actions = `<button class="btn btn-primary btn-sm" data-remote-install="${esc(app.id)}" ${remoteData?.docker?.available ? '' : 'disabled'}>${icon('download', 13)} 安装</button>`;
-    }
-    const status = inst
-      ? (inst.status === 'running' ? badge('运行中', 'green', true) : inst.status === 'missing' ? badge('容器丢失', 'red') : badge('已停止', 'amber'))
-      : badge('未安装', 'gray');
-    const meta = [];
-    meta.push(`v${esc(app.version || '')}`);
-    if (app.container_port) meta.push(`${esc(String(app.container_port))} 端口`);
-    if (inst?.domain) meta.push(esc(inst.domain));
-    if (inst?.host_port) meta.push(`本机 ${inst.host_port}`);
-    return `<div class="card" style="padding:18px;display:flex;flex-direction:column;gap:11px">
-      <div style="display:flex;align-items:flex-start;gap:10px">
-        <div class="stat-icon" style="width:40px;height:40px">${icon(app.icon || 'box', 20)}</div>
-        <div style="flex:1;min-width:0">
-          <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap"><strong>${esc(app.name)}</strong>${status}</div>
-          <div class="tiny muted" style="margin-top:3px">${meta.join(' · ')}</div>
-        </div>
-      </div>
-      <div class="tiny muted" style="line-height:1.65">${esc(app.description || '')}</div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:auto">${actions}</div>
-    </div>`;
-  }).join('');
-  box.querySelectorAll('[data-remote-install]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const app = apps.find((x) => x.id === btn.dataset.remoteInstall);
-      const inst = installed.find((x) => x.id === btn.dataset.remoteInstall);
-      if (app) openRemoteInstall(app, inst);
-    });
-  });
-  box.querySelectorAll('[data-remote-control]').forEach((btn) => {
-    btn.addEventListener('click', () => remoteControl(btn.dataset.remoteControl, btn.dataset.action));
-  });
-  box.querySelectorAll('[data-remote-remove]').forEach((btn) => {
-    btn.addEventListener('click', () => removeRemoteApp(btn.dataset.remoteRemove));
-  });
-}
-
-async function remoteControl(id, action) {
-  const inst = (remoteData?.installed || []).find((x) => x.id === id);
-  if (!inst) return;
-  if (action === 'stop') {
-    const ok = await confirmDialog({
-      title: `停止 ${inst.name}`, message: `停止后，${inst.name} 将无法访问。确认停止吗？`, confirmText: '停止', danger: true,
-    });
-    if (!ok) return;
-  }
-  try {
-    await api.controlRemoteApp(id, action);
-    toast(`${inst.name} 已${action === 'start' ? '启动' : action === 'stop' ? '停止' : '重启'}`);
-    await loadRemote(true);
-  } catch (err) {
-    toast(err.message, 'error');
-  }
-}
-
-async function removeRemoteApp(id) {
-  const inst = (remoteData?.installed || []).find((x) => x.id === id);
-  if (!inst) return;
-  const ok = await confirmDialog({
-    title: `删除 ${inst.name}`,
-    message: `将删除容器 ${inst.container}，应用数据目录会保留：${inst.data_dir || '—'}。确认删除吗？`,
-    confirmText: '删除', danger: true,
-  });
-  if (!ok) return;
-  try {
-    await api.removeRemoteApp(id, false);
-    toast('应用已删除');
-    await loadRemote(true);
-  } catch (err) {
-    toast(err.message, 'error');
-  }
-}
-
-function openRemoteInstall(app, installed) {
-  if (!remoteData?.docker?.available) {
-    startDockerInstall(() => openRemoteInstall(app, installed));
-    return;
-  }
-  if (installed && installed.version === app.version) {
-    toast('已经安装了相同版本');
-    return;
-  }
-  const replacing = !!installed;
-  const port = installed?.host_port || app.default_host_port || 8080;
-  const domain = installed?.domain || '';
-  const body = document.createElement('div');
-  const envFields = (app.env || []).map((env) => {
-    const value = env.default || '';
-    return `<label class="field"><span class="label">${esc(env.label || env.key)}${env.required ? ' *' : ''}</span>
-      <input class="input${env.secret ? ' mono' : ''}" data-env="${esc(env.key)}" type="${env.secret ? 'password' : 'text'}" value="${esc(value)}" autocomplete="off" />
-    </label>`;
-  }).join('');
-  body.innerHTML = `
-    <div class="form-grid">
-      ${app.container_port > 0 ? `<label class="field"><span class="label">域名${app.domain_required ? ' *' : '（可选）'}</span>
-        <input class="input" id="remote-domain" placeholder="app.example.com" value="${esc(domain)}" />
-        <div class="tiny muted">填写后安装完成会自动创建 Nginx 反向代理；SSL 可在证书页面申请。</div></label>
-      <label class="field"><span class="label">本机端口 *</span>
-        <input class="input mono" id="remote-port" type="number" min="1024" max="65535" value="${port}" />
-      </label>` : ''}
-      ${envFields}
-      <pre class="log-view span-2" id="remote-install-log" style="max-height:240px;margin:0">等待开始…</pre>
-    </div>`;
-  const m = modal({
-    title: `${replacing ? '更新' : '安装'} ${app.name}`,
-    subtitle: `${app.image}`,
-    size: 'wide',
-    body,
-    footer: [
-      { label: '取消', variant: 'btn-ghost' },
-      {
-        label: replacing ? '开始更新' : '开始安装', variant: 'btn-primary', icon: 'download',
-        onClick: async () => {
-          const log = body.querySelector('#remote-install-log');
-          const portal = body.querySelector('#remote-port');
-          const hostPort = portal ? Number(portal.value) : 0;
-          if (portal && (!hostPort || hostPort < 1024 || hostPort > 65535)) {
-            toast('本机端口必须在 1024–65535 之间', 'warn');
-            return false;
-          }
-          const domainInput = body.querySelector('#remote-domain');
-          const domainValue = domainInput ? domainInput.value.trim().toLowerCase() : '';
-          if (domainInput && app.domain_required && !domainValue) {
-            toast('该应用必须填写域名', 'warn');
-            return false;
-          }
-          const env = {};
-          body.querySelectorAll('[data-env]').forEach((input) => { env[input.dataset.env] = input.value; });
-          try {
-            log.textContent = '正在创建安装任务…';
-            const res = await api.installRemoteApp({
-              id: app.id, host_port: hostPort, env, domain: domainValue, replace: replacing,
-            });
-            let ok = false;
-            for (;;) {
-              await sleep(2000);
-              const job = await api.appJob(res.job_id);
-              log.textContent = job.log || '安装中…';
-              log.scrollTop = log.scrollHeight;
-              if (job.status !== 'running') {
-                ok = job.status === 'success';
-                if (!ok) toast('应用安装失败，请查看日志', 'error');
-                break;
-              }
-            }
-            if (ok) {
-              if (domainValue && app.container_port > 0 && !(replacing && installed?.domain === domainValue)) {
-                log.textContent += `\n\n正在创建 Nginx 反向代理：${domainValue} → 127.0.0.1:${res.host_port || hostPort}…`;
-                try {
-                  await api.createSite({
-                    domain: domainValue, type: 'proxy', proxy_to: `127.0.0.1:${res.host_port || hostPort}`,
-                    root_path: '', template: 'default', remark: `应用：${app.name}`,
-                  });
-                  log.textContent += '\n网站创建完成，可以访问 http://' + domainValue;
-                  toast(`${app.name} 安装完成，站点已创建`);
-                } catch (siteErr) {
-                  log.textContent += '\n应用已安装，但自动创建站点失败：' + siteErr.message;
-                  toast('应用已安装，但自动创建域名失败：' + siteErr.message, 'error');
-                }
-              } else {
-                toast(`${app.name} 安装完成`);
-              }
-              await load();
-              m.close();
-            }
-          } catch (err) {
-            log.textContent += `\n\n安装失败：${err.message}`;
             toast(err.message, 'error');
           }
           return false;

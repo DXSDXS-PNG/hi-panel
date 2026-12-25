@@ -53,22 +53,18 @@ type Job struct {
 
 // Manager 管理运行环境检测与安装任务。
 type Manager struct {
-	mu         sync.Mutex
-	jobs       map[string]*Job
-	running    bool
-	jobsFile   string
-	remoteFile string
-	remote     map[string]RemoteInstalled
+	mu       sync.Mutex
+	jobs     map[string]*Job
+	running  bool
+	jobsFile string
 }
 
 // New 创建应用商店管理器；传入 dataDir 时会持久化任务历史。
 func New(dataDir ...string) *Manager {
-	m := &Manager{jobs: map[string]*Job{}, remote: map[string]RemoteInstalled{}}
+	m := &Manager{jobs: map[string]*Job{}}
 	if len(dataDir) > 0 && dataDir[0] != "" {
 		m.jobsFile = filepath.Join(dataDir[0], "appstore-jobs.json")
-		m.remoteFile = filepath.Join(dataDir[0], "remote-apps.json")
 		m.loadJobs()
-		m.loadRemote()
 	}
 	return m
 }

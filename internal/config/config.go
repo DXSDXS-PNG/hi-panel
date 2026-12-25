@@ -82,8 +82,6 @@ type Config struct {
 	Acme           Acme           `json:"acme"`
 	Platform       Platform       `json:"platform"`
 	AI             AI             `json:"ai"`
-	UpdateURL      string         `json:"update_url,omitempty"`
-	StoreURL       string         `json:"store_url,omitempty"`
 	Extra          map[string]any `json:"extra,omitempty"`
 }
 
@@ -110,11 +108,9 @@ func Default() Config {
 				ReloadCmd: "nginx -s reload",
 				LogDir:    "/var/log/nginx",
 			},
-			Acme:      Acme{Enabled: false, CA: "letsencrypt", Home: "/root/.acme.sh"},
-			Platform:  Platform{},
-			AI:        AI{Provider: "deepseek", BaseURL: "https://api.deepseek.com", Model: "deepseek-chat"},
-			UpdateURL: "https://github.com/DXSDXS-PNG/hi-panel/releases/latest/download/update.json",
-			StoreURL:  "https://linux.hi.cn/store/catalog.json",
+			Acme:     Acme{Enabled: false, CA: "letsencrypt", Home: "/root/.acme.sh"},
+			Platform: Platform{},
+			AI:       AI{Provider: "deepseek", BaseURL: "https://api.deepseek.com", Model: "deepseek-chat"},
 		}
 	}
 	return Config{
@@ -147,10 +143,8 @@ func Default() Config {
 			Home:    "/root/.acme.sh",
 			Webroot: "/www/wwwroot",
 		},
-		Platform:  Platform{},
-		AI:        AI{Provider: "deepseek", BaseURL: "https://api.deepseek.com", Model: "deepseek-chat"},
-		UpdateURL: "https://github.com/DXSDXS-PNG/hi-panel/releases/latest/download/update.json",
-		StoreURL:  "https://linux.hi.cn/store/catalog.json",
+		Platform: Platform{},
+		AI:       AI{Provider: "deepseek", BaseURL: "https://api.deepseek.com", Model: "deepseek-chat"},
 	}
 }
 
@@ -274,16 +268,6 @@ func (c *Config) normalize() {
 	}
 	if strings.TrimSpace(c.Acme.Webroot) == "" {
 		c.Acme.Webroot = c.WebRoot
-	}
-	if strings.TrimSpace(c.UpdateURL) == "" {
-		c.UpdateURL = def.UpdateURL
-	} else if strings.EqualFold(strings.TrimSpace(c.UpdateURL), "off") {
-		c.UpdateURL = ""
-	}
-	if strings.TrimSpace(c.StoreURL) == "" {
-		c.StoreURL = def.StoreURL
-	} else if strings.EqualFold(strings.TrimSpace(c.StoreURL), "off") {
-		c.StoreURL = ""
 	}
 }
 
