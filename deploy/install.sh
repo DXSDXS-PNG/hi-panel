@@ -276,6 +276,8 @@ fi
 install -m 755 "$TMP_BIN" "$BIN.new"
 mv -f "$BIN.new" "$BIN"
 ok "已安装到 $BIN"
+ln -sfn "$BIN" /usr/local/bin/hi
+ok "已创建终端菜单命令：hi"
 
 # ---------- 4. 目录与端口 ----------
 step 4 "准备目录与端口"

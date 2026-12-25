@@ -14,7 +14,7 @@ curl -fsSL https://github.com/DXSDXS-PNG/hi-panel/releases/latest/download/insta
 国内 Gitee：
 
 ```bash
-curl -fsSL https://gitee.com/dxs99/hi-panel/releases/download/v0.1.14/install.sh | bash
+curl -fsSL https://gitee.com/dxs99/hi-panel/releases/download/v0.1.15/install.sh | bash
 ```
 
 ```text
@@ -26,7 +26,7 @@ curl -fsSL https://gitee.com/dxs99/hi-panel/releases/download/v0.1.14/install.sh
 固定版本：
 
 ```bash
-curl -fsSL https://github.com/DXSDXS-PNG/hi-panel/releases/download/v0.1.14/install.sh | bash
+curl -fsSL https://github.com/DXSDXS-PNG/hi-panel/releases/download/v0.1.15/install.sh | bash
 ```
 
 离线安装：
@@ -55,6 +55,22 @@ curl -fsSL https://github.com/DXSDXS-PNG/hi-panel/releases/latest/download/unins
 - 安全：登录审计、文件完整性、白名单、隔离、AI 分析
 - 进程与服务、计划任务、日志、网页终端
 - 移动端适配
+
+## 终端管理菜单
+
+安装后面板服务器上可以直接输入：
+
+```bash
+hi
+```
+
+会打开类似宝塔 `bt` 的终端管理菜单，可以查看面板信息、修改密码、修改用户名、修改端口、修改安全入口、启停服务、查看日志、检查更新和清除登录限制。
+
+没有 `hi` 命令的旧版本可以直接运行：
+
+```bash
+hello-panel menu
+```
 
 ## 在线升级与应用仓库
 

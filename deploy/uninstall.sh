@@ -102,8 +102,8 @@ systemctl reset-failed 2>/dev/null || true
 echo "  已清理"
 
 echo "[3/5] 删除程序文件"
-rm -f "$BIN" "$BIN.new"
-echo "  已删除 $BIN"
+rm -f "$BIN" "$BIN.new" /usr/local/bin/hi
+echo "  已删除 $BIN 和 hi 命令"
 
 echo "[4/5] 处理数据目录"
 if [ "$PURGE" -eq 1 ]; then

@@ -49,6 +49,10 @@ var (
 
 func main() {
 	log.SetFlags(log.LstdFlags)
+	if strings.TrimSuffix(filepath.Base(os.Args[0]), ".exe") == "hi" {
+		menuCmd(os.Args[1:])
+		return
+	}
 	if len(os.Args) > 1 {
 		switch os.Args[1] {
 		case "serve":
@@ -74,6 +78,9 @@ func main() {
 			return
 		case "update-apply":
 			updateApplyCmd(os.Args[2:])
+			return
+		case "hi", "menu":
+			menuCmd(os.Args[2:])
 			return
 		case "version", "-v", "--version":
 			fmt.Printf("Hi Panel %s (build %s, commit %s, %s)\n", Version, BuildTime, Commit, runtime.Version())
@@ -102,6 +109,7 @@ func usage() {
   hello-panel pick-port    输出一个空闲端口
   hello-panel doctor       环境自检
   hello-panel version      版本信息
+  hi                       终端管理菜单（安装脚本会创建 hi 命令）
 
 常用参数：
   -config <路径>   配置文件路径（默认 /etc/hello-panel/config.json）
@@ -134,6 +142,7 @@ func serveCmd(args []string) {
 	if err != nil {
 		log.Fatalf("[启动失败] %v", err)
 	}
+	ensureHiAlias()
 	if *listen != "" {
 		cfg.Listen = *listen
 	}
